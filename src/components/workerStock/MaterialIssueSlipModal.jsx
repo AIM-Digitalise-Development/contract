@@ -96,6 +96,7 @@ export default function MaterialIssueSlipModal({ isOpen, onClose, request: initi
     : request.approved_at ? new Date(request.approved_at).toLocaleDateString() : 'Approved';
 
   const isCompleted = Boolean(request.is_documentation_completed || request.documentation_completed_at || request.supervisor_signed_at);
+  const isWorkCompleted = (request.status || '').toUpperCase() === 'COMPLETED' || Boolean(request.is_work_completed || request.completed_at);
   const completedDate = request.documentation_completed_at || request.supervisor_signed_at 
     ? new Date(request.documentation_completed_at || request.supervisor_signed_at).toLocaleDateString() 
     : null;
@@ -197,6 +198,21 @@ export default function MaterialIssueSlipModal({ isOpen, onClose, request: initi
         {/* Scrollable Receipt Body */}
         <div className="overflow-y-auto flex-1 p-3.5 sm:p-4 space-y-3 bg-white text-slate-800">
           
+          {/* Work Completion Banner */}
+          {isWorkCompleted && (
+            <div className="bg-teal-50 border border-teal-200 rounded-lg p-2.5 flex items-center justify-between text-xs text-teal-900">
+              <div className="flex items-center gap-1.5 font-bold">
+                <CheckCircle className="w-4 h-4 text-teal-600" />
+                <span>Work Assignment Completed</span>
+              </div>
+              {request.completed_at && (
+                <span className="text-[11px] text-teal-700 font-medium">
+                  Finished on: {new Date(request.completed_at).toLocaleDateString()}
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Supervisor / Admin In-Charge Sign-off Banner (hidden in print) */}
           {canSign && (
             <div className="print:hidden bg-amber-50 border border-amber-200 rounded-lg p-2.5 space-y-2">

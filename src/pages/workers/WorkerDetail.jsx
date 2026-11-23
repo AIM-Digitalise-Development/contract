@@ -60,6 +60,7 @@ export default function WorkerDetail() {
   const [transactions, setTransactions] = useState([]);
   const [pendingRequests, setPendingRequests] = useState([]);
   const [approvedRequests, setApprovedRequests] = useState([]);
+  const [completedRequests, setCompletedRequests] = useState([]);
   const [lifecycleStats, setLifecycleStats] = useState({
     total_issued: 0,
     total_used: 0,
@@ -146,6 +147,15 @@ export default function WorkerDetail() {
     purpose: '',
   });
 
+  // Work Completion Modal state
+  const [isCompletionModalOpen, setIsCompletionModalOpen] = useState(false);
+  const [selectedAssignmentToComplete, setSelectedAssignmentToComplete] = useState(null);
+  const [completionForm, setCompletionForm] = useState({
+    completed_at: '',
+    remarks: '',
+  });
+  const [completionLoading, setCompletionLoading] = useState(false);
+
   // Fetch all worker data
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -179,7 +189,22 @@ export default function WorkerDetail() {
         const reqData = reqRes.value?.data?.items || reqRes.value?.data || [];
         const allReqs = Array.isArray(reqData) ? reqData : [];
         setPendingRequests(allReqs.filter((r) => (r.status || '').toUpperCase() === 'PENDING'));
-        setApprovedRequests(allReqs.filter((r) => (r.status || '').toUpperCase() === 'APPROVED'));
+        setApprovedRequests(
+          allReqs.filter(
+            (r) =>
+              (r.status || '').toUpperCase() === 'APPROVED' &&
+              !r.is_work_completed &&
+              !r.completed_at
+          )
+        );
+        setCompletedRequests(
+          allReqs.filter(
+            (r) =>
+              (r.status || '').toUpperCase() === 'COMPLETED' ||
+              r.is_work_completed ||
+              Boolean(r.completed_at)
+          )
+        );
       }
 
       if (statsRes.status === 'fulfilled') {
@@ -539,7 +564,11 @@ export default function WorkerDetail() {
   // Automatically determine the worker's current active work assignment from live data
   const activeWorkAssignment = useMemo(() => {
     const approvedIssues = (approvedRequests || []).filter(
-      (r) => (r.type || '').toUpperCase() === 'ISSUE' || !r.type
+      (r) =>
+        ((r.type || '').toUpperCase() === 'ISSUE' || !r.type) &&
+        (r.status || '').toUpperCase() !== 'COMPLETED' &&
+        !r.is_work_completed &&
+        !r.completed_at
     );
     if (!approvedIssues.length) return null;
 
@@ -649,6 +678,81 @@ export default function WorkerDetail() {
       toast.error(extractErrorMessage(err, 'Failed to record stock usage.'));
     } finally {
       setUsageLoading(false);
+    }
+  };
+
+  // Materials under assignment selected for Work Completion
+  const completionMaterials = useMemo(() => {
+    if (!selectedAssignmentToComplete) return [];
+
+    let items = [];
+    if (Array.isArray(selectedAssignmentToComplete.items) && selectedAssignmentToComplete.items.length > 0) {
+      items = selectedAssignmentToComplete.items;
+    } else if (selectedAssignmentToComplete.product || selectedAssignmentToComplete.product_id) {
+      items = [{
+        product_id: selectedAssignmentToComplete.product_id,
+        product: selectedAssignmentToComplete.product,
+        quantity: selectedAssignmentToComplete.quantity,
+      }];
+    }
+
+    return items.map((it) => {
+      const pId = it.product_id || it.product?.id;
+      const stockHolding = currentStock.find((s) => String(s.product_id || s.product?.id) === String(pId));
+
+      const issued = Number(it.quantity || stockHolding?.total_issued || 0);
+      const used = Number(it.used_quantity ?? stockHolding?.total_used ?? 0);
+      const returned = Number(it.returned_quantity ?? stockHolding?.total_returned ?? 0);
+      const remaining = Number(it.remaining_quantity ?? (stockHolding ? stockHolding.quantity : Math.max(0, issued - used - returned)));
+      const unit = it.product?.unit || stockHolding?.product?.unit || 'units';
+
+      return {
+        product_id: pId,
+        product: it.product || stockHolding?.product,
+        issued,
+        used,
+        returned,
+        remaining,
+        unit,
+      };
+    });
+  }, [selectedAssignmentToComplete, currentStock]);
+
+  const handleOpenWorkCompletion = (assignment = null) => {
+    const target = assignment || activeWorkAssignment;
+    if (!target) {
+      toast.warning('No active work assignment found to complete.');
+      return;
+    }
+    setSelectedAssignmentToComplete(target);
+    const now = new Date();
+    const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    setCompletionForm({
+      completed_at: localIso,
+      remarks: '',
+    });
+    setIsCompletionModalOpen(true);
+  };
+
+  const handleCompletionSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedAssignmentToComplete?.id) return;
+    setCompletionLoading(true);
+    try {
+      await workerStockService.completeWork(selectedAssignmentToComplete.id, {
+        completed_at: completionForm.completed_at || undefined,
+        remarks: completionForm.remarks || undefined,
+      });
+      toast.success(
+        `Work assignment "${selectedAssignmentToComplete.work_title || selectedAssignmentToComplete.request_number}" successfully marked as COMPLETED!`
+      );
+      setIsCompletionModalOpen(false);
+      setSelectedAssignmentToComplete(null);
+      fetchAll();
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Failed to complete work assignment.'));
+    } finally {
+      setCompletionLoading(false);
     }
   };
 
@@ -1015,27 +1119,47 @@ export default function WorkerDetail() {
             <div className="flex items-center gap-2">
               <CheckCircle className="w-4 h-4 text-emerald-700" />
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-900">
-                Approved Work & Material Receipts
+                Work Assignments & Receipts
               </span>
             </div>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-200/80 text-emerald-900">
-              {approvedRequests.length} Approved
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-200/80 text-emerald-900">
+                {approvedRequests.length} Active
+              </span>
+              {completedRequests.length > 0 && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-800 border border-teal-300">
+                  {completedRequests.length} Completed
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="p-3 flex-1 overflow-y-auto max-h-56 divide-y divide-slate-100">
-            {approvedRequests.length === 0 ? (
+            {approvedRequests.length === 0 && completedRequests.length === 0 ? (
               <div className="py-6 text-center text-slate-400 text-xs italic">
                 No approved allocations or generated receipts yet.
               </div>
             ) : (
-              approvedRequests.map((req) => {
+              [...approvedRequests, ...completedRequests].map((req) => {
                 const count = Array.isArray(req.items) && req.items.length > 0 ? req.items.length : 1;
+                const isCompleted =
+                  (req.status || '').toUpperCase() === 'COMPLETED' ||
+                  req.is_work_completed ||
+                  Boolean(req.completed_at);
                 return (
                   <div key={req.id} className="py-2.5 flex items-center justify-between text-xs hover:bg-slate-50/60 rounded px-1.5">
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-emerald-800">{req.request_number || `#${req.id}`}</span>
+                        {isCompleted ? (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-300">
+                            Completed
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            Active
+                          </span>
+                        )}
                         {req.client?.name && (
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
                             <Building className="w-2.5 h-2.5" />
@@ -1047,7 +1171,9 @@ export default function WorkerDetail() {
                         {req.work_title || `${count} Product${count > 1 ? 's' : ''}`}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        Approved on {req.approved_at ? new Date(req.approved_at).toLocaleDateString() : 'Recent'}
+                        {isCompleted && req.completed_at
+                          ? `Completed on ${new Date(req.completed_at).toLocaleDateString()}`
+                          : `Approved on ${req.approved_at ? new Date(req.approved_at).toLocaleDateString() : 'Recent'}`}
                       </div>
                     </div>
                     <button
@@ -1097,6 +1223,17 @@ export default function WorkerDetail() {
               <span className="font-mono text-xs font-semibold text-blue-900 bg-blue-100/70 px-2.5 py-1 rounded-md">
                 Voucher: {String(activeWorkAssignment.request_number || activeWorkAssignment.id).replace(/^#+/, '')}
               </span>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenWorkCompletion(activeWorkAssignment)}
+                  className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-md shadow-xs transition cursor-pointer"
+                  title="Formally complete and close this active work assignment"
+                >
+                  <CheckCircle className="w-3.5 h-3.5" />
+                  <span>Work Completion</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1241,6 +1378,24 @@ export default function WorkerDetail() {
                 </tbody>
               </table>
             </div>
+
+            {/* Work Completion Bar */}
+            {canManage && (
+              <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 -mx-4 -mb-4 px-4 py-2.5">
+                <div className="text-xs text-slate-600 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                  <span>When site work is finished, formally submit Work Completion to close this assignment.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleOpenWorkCompletion(activeWorkAssignment)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-md shadow-xs transition cursor-pointer"
+                >
+                  <CheckCircle className="w-3.5 h-3.5" />
+                  <span>Submit Work Completion</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       ) : (
@@ -1637,6 +1792,23 @@ export default function WorkerDetail() {
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">
                             {tx.type}
                           </span>
+                        )}
+
+                        {/* Assignment Completion Status Badge */}
+                        {(tx.is_work_completed ||
+                          (req.status || '').toUpperCase() === 'COMPLETED' ||
+                          (tx.request_status || '').toUpperCase() === 'COMPLETED') && (
+                          <div className="mt-1">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-300">
+                              <CheckCircle className="w-2.5 h-2.5 text-teal-600" />
+                              Completed
+                            </span>
+                            {(tx.completed_at || req.completed_at) && (
+                              <span className="text-[10px] text-teal-700 ml-1">
+                                ({new Date(tx.completed_at || req.completed_at).toLocaleDateString()})
+                              </span>
+                            )}
+                          </div>
                         )}
                       </td>
 
@@ -2413,6 +2585,195 @@ export default function WorkerDetail() {
         }}
         request={slipRequest}
       />
+
+      {/* ========================================================================= */}
+      {/* WORK COMPLETION MODAL */}
+      {/* ========================================================================= */}
+      <Modal
+        isOpen={isCompletionModalOpen}
+        onClose={() => {
+          setIsCompletionModalOpen(false);
+          setSelectedAssignmentToComplete(null);
+        }}
+        title={`Work Completion — ${selectedAssignmentToComplete?.work_title || 'Active Assignment'}`}
+        subtitle="Formally close this work assignment. All transactions remain intact and no additional stock is deducted."
+        maxWidth="max-w-2xl"
+      >
+        {selectedAssignmentToComplete && (
+          <form onSubmit={handleCompletionSubmit} className="space-y-4">
+            {/* 1. Pre-populated Assignment & Employee Details Card */}
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Assignment Voucher:</span>
+                  <span className="font-mono font-bold text-sm text-blue-900 bg-blue-100/60 px-2 py-0.5 rounded">
+                    {String(selectedAssignmentToComplete.request_number || selectedAssignmentToComplete.id).replace(/^#+/, '')}
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                  Active Assignment
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {/* Employee Details */}
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Assigned Employee</span>
+                  <span className="font-bold text-slate-900">{worker?.name || 'Worker'}</span>
+                  <div className="text-[11px] text-slate-500">
+                    {worker?.phone ? `Ph: ${formatIndianPhone(worker.phone)}` : worker?.email || ''}
+                  </div>
+                </div>
+
+                {/* Client Details */}
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Client Account</span>
+                  <span className="font-bold text-slate-900">
+                    {selectedAssignmentToComplete.client?.name || 'Direct Project'}
+                  </span>
+                  {selectedAssignmentToComplete.client?.contact_number && (
+                    <div className="text-[11px] text-slate-500">
+                      Ph: {formatIndianPhone(selectedAssignmentToComplete.client.contact_number)}
+                    </div>
+                  )}
+                </div>
+
+                {/* Work Scope */}
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Work Title / Scope</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedAssignmentToComplete.work_title || 'General Execution'}
+                  </span>
+                  <div className="text-[11px] text-slate-500 italic line-clamp-1">
+                    {selectedAssignmentToComplete.remarks || 'Standard work'}
+                  </div>
+                </div>
+
+                {/* Location & Dates */}
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Site Location & Schedule</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedAssignmentToComplete.work_location || selectedAssignmentToComplete.client?.location || 'Site Location'}
+                  </span>
+                  <div className="text-[11px] text-indigo-700 font-medium">
+                    {selectedAssignmentToComplete.start_date ? new Date(selectedAssignmentToComplete.start_date).toLocaleDateString() : 'Active'} → {selectedAssignmentToComplete.end_date ? new Date(selectedAssignmentToComplete.end_date).toLocaleDateString() : 'Ongoing'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Materials Summary Breakdown Table */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Materials Summary (Pre-populated)
+                </label>
+                <span className="text-[11px] text-slate-500 italic">Quantities are preserved</span>
+              </div>
+              <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                <table className="w-full text-xs text-slate-700">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-semibold text-[11px]">
+                    <tr>
+                      <th className="px-3 py-2 text-left">Material</th>
+                      <th className="px-3 py-2 text-right">Assigned</th>
+                      <th className="px-3 py-2 text-right text-amber-700">Used</th>
+                      <th className="px-3 py-2 text-right text-purple-700">Returned</th>
+                      <th className="px-3 py-2 text-right text-emerald-700 font-bold">Remaining</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {completionMaterials.map((mat, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50/50">
+                        <td className="px-3 py-2">
+                          <div className="font-semibold text-slate-900">{mat.product?.name || 'Material'}</div>
+                          <div className="text-[10px] text-slate-400 font-mono">{mat.product?.code || '—'}</div>
+                        </td>
+                        <td className="px-3 py-2 text-right font-medium text-slate-800">
+                          {mat.issued} {mat.unit}
+                        </td>
+                        <td className="px-3 py-2 text-right font-bold text-amber-700">
+                          {mat.used} {mat.unit}
+                        </td>
+                        <td className="px-3 py-2 text-right font-bold text-purple-700">
+                          {mat.returned} {mat.unit}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <span className="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                            {mat.remaining} {mat.unit}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* 3. Editable Completion Fields */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  Work Completion Date & Time <span className="text-rose-500">*</span>
+                </label>
+                <Input
+                  type="datetime-local"
+                  value={completionForm.completed_at}
+                  onChange={(e) => setCompletionForm({ ...completionForm, completed_at: e.target.value })}
+                  required
+                />
+                <span className="text-[10px] text-slate-500 block mt-1">
+                  Specify the date and time when the work was officially finished.
+                </span>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  Completion Remarks / Notes
+                </label>
+                <textarea
+                  rows={2}
+                  className="w-full text-xs p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                  value={completionForm.remarks}
+                  onChange={(e) => setCompletionForm({ ...completionForm, remarks: e.target.value })}
+                  placeholder="e.g. Work completed to specifications. Inspected by site in-charge."
+                />
+              </div>
+            </div>
+
+            {/* 4. Information Banner */}
+            <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-start gap-2">
+              <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">Closing Confirmation:</span> Submitting work completion marks this assignment as completed and formally closes it. It will stop appearing in Current Active Work Assignment and will be recorded in completed history.
+              </div>
+            </div>
+
+            {/* 5. Modal Action Buttons */}
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setIsCompletionModalOpen(false);
+                  setSelectedAssignmentToComplete(null);
+                }}
+                disabled={completionLoading}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={completionLoading}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+              >
+                <CheckCircle className="w-3.5 h-3.5 mr-1.5" />
+                Submit Work Completion
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

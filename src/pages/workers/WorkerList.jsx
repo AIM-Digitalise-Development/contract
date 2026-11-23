@@ -124,7 +124,9 @@ export default function WorkerList() {
         const reqItems = extractItems(reqsRes.value);
         reqItems.forEach((rq) => {
           const wId = Number(rq.worker_id || rq.worker?.id);
-          if (wId && rq.client) {
+          const status = (rq.status || '').toUpperCase();
+          const isCompleted = status === 'COMPLETED' || rq.is_work_completed || !!rq.completed_at;
+          if (wId && rq.client && !isCompleted && status === 'APPROVED') {
             pMap[wId] = rq.client.name;
           }
         });

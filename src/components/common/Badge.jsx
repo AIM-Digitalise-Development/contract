@@ -7,6 +7,8 @@ export default function Badge({ children, variant = 'slate', size = 'sm', classN
 
   if (['success', 'approved', 'active'].includes(normalized)) {
     variantStyles = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  } else if (['completed'].includes(normalized)) {
+    variantStyles = 'bg-teal-50 text-teal-800 border-teal-300';
   } else if (['warning', 'pending'].includes(normalized)) {
     variantStyles = 'bg-amber-50 text-amber-700 border-amber-200';
   } else if (['danger', 'rejected', 'inactive'].includes(normalized)) {

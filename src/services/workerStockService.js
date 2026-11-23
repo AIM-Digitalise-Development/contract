@@ -98,6 +98,12 @@ export const workerStockService = {
     const response = await api.get(`/workers/${workerId}/stock/lifecycle-stats`);
     return response.data;
   },
+
+  // Complete an active work assignment (closes assignment, marks status COMPLETED)
+  async completeWork(requestId, data = {}) {
+    const response = await api.post(`/worker-stock/requests/${requestId}/complete`, data);
+    return response.data;
+  },
 };
 
 export default workerStockService;
