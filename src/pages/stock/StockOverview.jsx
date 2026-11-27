@@ -154,6 +154,7 @@ export default function StockOverview() {
   });
 
   const [deletingEntryId, setDeletingEntryId] = useState(null);
+  const [lowStockAlerts, setLowStockAlerts] = useState([]);
 
   // Centralized Product Stock Ledger & Calculation Modal (Available Stock Tab)
   const [selectedProductForLedger, setSelectedProductForLedger] = useState(null);
@@ -244,6 +245,31 @@ export default function StockOverview() {
       setLoading(false);
     }
   }, [activeTab, godownFilter, productFilter, statusFilter, debouncedSearch, perPage]);
+
+  const fetchLowStockAlerts = useCallback(async () => {
+    try {
+      const res = await stockService.getLowStockAlerts();
+      const alerts = res?.data?.items || [];
+      setLowStockAlerts(alerts);
+
+      // Deduplicated toast warning per low-stock condition
+      alerts.forEach((a) => {
+        const key = `low_stock_alert_${a.product_id}_${a.current_stock}`;
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          toast.warning(
+            `Low Stock Alert! ${a.product_name} (${a.product_code}) — Available: ${a.current_stock} ${a.unit} (Min: ${a.min_stock_alert} ${a.unit}). Please reorder.`
+          );
+        }
+      });
+    } catch {
+      // non-blocking
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    fetchLowStockAlerts();
+  }, [fetchLowStockAlerts]);
 
   // Fetch Closing Stock Data
   const fetchClosingStock = useCallback(async (page = closingPage, currentPerPage = closingPerPage) => {
@@ -743,6 +769,46 @@ export default function StockOverview() {
           </Button>
         </div>
       </PageHeader>
+
+      {/* Low Stock Alerts Banner */}
+      {lowStockAlerts.length > 0 && (
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 space-y-2.5 shadow-2xs">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2 text-rose-900">
+              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+              <div>
+                <h3 className="text-sm font-bold">
+                  Low Stock Alert! ({lowStockAlerts.length} {lowStockAlerts.length === 1 ? 'product has' : 'products have'} reached or fallen below minimum stock level)
+                </h3>
+                <p className="text-xs text-rose-800">
+                  Please reorder these products. Available stock has reached its minimum threshold.
+                </p>
+              </div>
+            </div>
+            <Button size="sm" onClick={handleOpenEntryModal} className="bg-rose-600 hover:bg-rose-700 text-white text-xs cursor-pointer">
+              + Reorder / New Stock Entry
+            </Button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {lowStockAlerts.slice(0, 6).map((a) => (
+              <div key={a.product_id} className="bg-white border border-rose-200 rounded-lg px-3 py-2 flex items-center justify-between text-xs">
+                <div className="min-w-0 pr-2">
+                  <div className="font-bold text-slate-900 truncate">{a.product_name}</div>
+                  <div className="text-[10px] font-mono text-slate-500">{a.product_code}</div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-black text-rose-700">
+                    Current: {a.current_stock} {a.unit}
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    Min Level: {a.min_stock_alert} {a.unit}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Tabs Bar */}
       <div className="flex border-b border-slate-200 gap-1 bg-white px-2 pt-2 rounded-t-xl border-t border-x overflow-x-auto">
@@ -1524,6 +1590,8 @@ export default function StockOverview() {
                       <th className="px-5 py-3.5">Godown</th>
                       <th className="px-5 py-3.5">Godown Type</th>
                       <th className="px-5 py-3.5 text-right">Available Stock</th>
+                      <th className="px-5 py-3.5 text-right">Min Stock</th>
+                      <th className="px-5 py-3.5 text-center">Status</th>
                       <th className="px-5 py-3.5 text-right">Last Movement</th>
                       <th className="px-5 py-3.5 text-right">Stock Ledger</th>
                     </tr>
@@ -1540,10 +1608,28 @@ export default function StockOverview() {
                           </Badge>
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <span className="font-bold text-sm text-emerald-700">
+                          <span className={`font-bold text-sm ${
+                            Number(item.quantity) <= 0
+                              ? 'text-slate-400'
+                              : Number(item.product?.min_stock_alert) > 0 && Number(item.quantity) <= Number(item.product.min_stock_alert)
+                              ? 'text-rose-700'
+                              : 'text-emerald-700'
+                          }`}>
                             {Number(item.quantity).toLocaleString()}
                           </span>{' '}
                           <span className="text-slate-500">{item.product?.unit}</span>
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono text-xs text-slate-600">
+                          {Number(item.product?.min_stock_alert) > 0 ? `${Number(item.product.min_stock_alert).toLocaleString()} ${item.product?.unit || ''}` : '—'}
+                        </td>
+                        <td className="px-5 py-3.5 text-center whitespace-nowrap">
+                          {Number(item.quantity) <= 0 ? (
+                            <Badge variant="danger" size="sm">Out of Stock</Badge>
+                          ) : Number(item.product?.min_stock_alert) > 0 && Number(item.quantity) <= Number(item.product.min_stock_alert) ? (
+                            <Badge variant="warning" size="sm">Low Stock</Badge>
+                          ) : (
+                            <Badge variant="success" size="sm">In Stock</Badge>
+                          )}
                         </td>
                         <td className="px-5 py-3.5 text-right text-slate-500 whitespace-nowrap">
                           {item.updated_at ? formatDateDDMMYYYY(item.updated_at) : '—'}

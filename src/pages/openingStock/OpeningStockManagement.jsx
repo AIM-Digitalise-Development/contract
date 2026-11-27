@@ -113,6 +113,8 @@ export default function OpeningStockManagement() {
           Description: 'Wireless keyboard',
           Unit: 'PCS',
           Quantity: 100,
+          'Minimum Stock Quantity': 10,
+          'Purchase Price': 450,
         },
         {
           Date: '01-11-2026',
@@ -121,6 +123,8 @@ export default function OpeningStockManagement() {
           Description: 'Optical mouse',
           Unit: 'PCS',
           Quantity: 50,
+          'Minimum Stock Quantity': 5,
+          'Purchase Price': 220,
         },
         {
           Date: '01-11-2026',
@@ -129,6 +133,8 @@ export default function OpeningStockManagement() {
           Description: '24-inch LED monitor',
           Unit: 'PCS',
           Quantity: 25,
+          'Minimum Stock Quantity': 5,
+          'Purchase Price': 8500,
         },
         {
           Date: '01-11-2026',
@@ -137,11 +143,13 @@ export default function OpeningStockManagement() {
           Description: 'A4 paper bundle',
           Unit: 'BOX',
           Quantity: 40,
+          'Minimum Stock Quantity': 8,
+          'Purchase Price': 320,
         },
       ];
 
       const worksheet = XLSX.utils.json_to_sheet(templateData, {
-        header: ['Date', 'Product Code', 'Product Title', 'Description', 'Unit', 'Quantity'],
+        header: ['Date', 'Product Code', 'Product Title', 'Description', 'Unit', 'Quantity', 'Minimum Stock Quantity', 'Purchase Price'],
       });
 
       // Auto-fit column widths
@@ -152,6 +160,8 @@ export default function OpeningStockManagement() {
         { wch: 28 }, // Description
         { wch: 10 }, // Unit
         { wch: 12 }, // Quantity
+        { wch: 22 }, // Minimum Stock Quantity
+        { wch: 16 }, // Purchase Price
       ];
 
       const workbook = XLSX.utils.book_new();
@@ -227,6 +237,8 @@ export default function OpeningStockManagement() {
             description: getVal(['description', 'desc', 'product description']),
             unit: getVal(['unit', 'uom', 'measurement unit']),
             quantity: getVal(['quantity', 'qty', 'opening stock', 'stock']),
+            min_stock_alert: getVal(['minimum stock quantity', 'minimum stock', 'min stock quantity', 'min stock', 'min stock alert', 'min_stock_alert']),
+            purchase_price: getVal(['purchase price', 'unit price', 'purchase rate', 'rate', 'price', 'purchase_price', 'unit_price']),
           };
         });
 
@@ -762,6 +774,8 @@ export default function OpeningStockManagement() {
                         <th className="px-3.5 py-2.5">Description</th>
                         <th className="px-3.5 py-2.5">Unit</th>
                         <th className="px-3.5 py-2.5 text-right">Quantity</th>
+                        <th className="px-3.5 py-2.5 text-right">Min Stock Qty</th>
+                        <th className="px-3.5 py-2.5 text-right">Purchase Price (₹)</th>
                         <th className="px-3.5 py-2.5">Catalog Match</th>
                       </tr>
                     </thead>
@@ -787,7 +801,7 @@ export default function OpeningStockManagement() {
                                 </span>
                               )}
                             </td>
-                            <td className="px-3.5 py-2 font-mono whitespace-nowrap">{row.date}</td>
+                            <td className="px-3.5 py-2 font-mono whitespace-nowrap">{formatDateDDMMYYYY(row.date)}</td>
                             <td className="px-3.5 py-2 font-mono font-bold text-blue-700 whitespace-nowrap">
                               {row.product_code}
                             </td>
@@ -800,6 +814,12 @@ export default function OpeningStockManagement() {
                             <td className="px-3.5 py-2 font-bold uppercase">{row.unit}</td>
                             <td className={`px-3.5 py-2 text-right font-black whitespace-nowrap ${isErr ? 'text-rose-600' : 'text-slate-900'}`}>
                               {Number(row.quantity).toLocaleString()}
+                            </td>
+                            <td className="px-3.5 py-2 text-right font-mono text-amber-700 font-semibold whitespace-nowrap">
+                              {Number(row.min_stock_alert || 0).toLocaleString()}
+                            </td>
+                            <td className="px-3.5 py-2 text-right font-mono text-emerald-700 font-semibold whitespace-nowrap">
+                              {row.unit_price !== null && row.unit_price !== undefined ? `₹${Number(row.unit_price).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—'}
                             </td>
                             <td className="px-3.5 py-2 whitespace-nowrap">
                               {row.exists_in_master ? (

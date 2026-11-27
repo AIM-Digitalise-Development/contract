@@ -47,6 +47,7 @@ export default function Dashboard() {
   const [recentEntries, setRecentEntries] = useState([]);
   const [recentTransfers, setRecentTransfers] = useState([]);
   const [recentWorkerRequests, setRecentWorkerRequests] = useState([]);
+  const [lowStockAlerts, setLowStockAlerts] = useState([]);
 
   useEffect(() => {
     async function loadDashboardData() {
@@ -62,6 +63,7 @@ export default function Dashboard() {
           workerStockRes,
           wsRequestsRes,
           openingStockRes,
+          lowStockRes,
         ] = await Promise.allSettled([
           godownService.getGodowns({ per_page: 100 }),
           productService.getProducts({ per_page: 100 }),
@@ -72,6 +74,7 @@ export default function Dashboard() {
           workerStockService.getWorkerStocks({ per_page: 100 }),
           workerStockService.getRequests({ per_page: 10 }),
           openingStockService.getStatus(),
+          stockService.getLowStockAlerts(),
         ]);
 
         const godowns = godownsRes.status === 'fulfilled' ? godownsRes.value.data?.items || [] : [];
@@ -93,6 +96,8 @@ export default function Dashboard() {
         const pendingWS = wsRequests.filter((w) => w.status === 'PENDING').length;
 
         const osData = openingStockRes?.status === 'fulfilled' ? openingStockRes.value.data || {} : {};
+        const lowAlerts = lowStockRes?.status === 'fulfilled' ? lowStockRes.value.data?.items || [] : [];
+        setLowStockAlerts(lowAlerts);
         const isOSInit = Boolean(osData.is_initialized);
         const osRecord = osData.import_record || {};
         const osUnits = Number(osRecord.total_quantity || 0);
@@ -266,6 +271,50 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      {/* Low Stock Alerts Banner */}
+      {lowStockAlerts.length > 0 && (
+        <div className="p-4 rounded-xl bg-rose-50/90 border border-rose-200 space-y-2.5 shadow-xs">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-lg bg-rose-100 flex items-center justify-center text-rose-700 shrink-0">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-sm font-bold text-rose-950">
+                  Low Stock Alert! ({lowStockAlerts.length} {lowStockAlerts.length === 1 ? 'Product' : 'Products'} Need Reordering)
+                </div>
+                <div className="text-xs text-rose-800">
+                  Current available stock has reached or fallen below the minimum threshold. Please replenish these items.
+                </div>
+              </div>
+            </div>
+            <Link to="/stock">
+              <Button size="sm" variant="primary" className="bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">
+                Replenish Stock &rarr;
+              </Button>
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
+            {lowStockAlerts.slice(0, 6).map((a) => (
+              <div key={a.product_id} className="bg-white border border-rose-200 rounded-lg px-3 py-2 flex items-center justify-between text-xs">
+                <div className="min-w-0 pr-2">
+                  <div className="font-bold text-slate-900 truncate">{a.product_name}</div>
+                  <div className="text-[10px] font-mono text-slate-500">{a.product_code}</div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-black text-rose-700">
+                    {a.current_stock} {a.unit}
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    Min: {a.min_stock_alert} {a.unit}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Supervisor/Manager/Admin Alert for Pending Approvals */}
       {(isAdmin || isManager || isSupervisor) && totalPending > 0 && (

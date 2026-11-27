@@ -6,6 +6,11 @@ export const stockService = {
     return response.data;
   },
 
+  async getLowStockAlerts(params = {}) {
+    const response = await api.get('/stock/low-stock-alerts', { params });
+    return response.data;
+  },
+
   async getStockItem(godownId, productId) {
     const response = await api.get(`/stock/${godownId}/${productId}`);
     return response.data;
