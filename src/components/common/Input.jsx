@@ -1,4 +1,4 @@
-﻿import React, { forwardRef, useState, useEffect, useRef } from 'react';
+import React, { forwardRef, useState, useEffect, useRef } from 'react';
 import { Calendar } from 'lucide-react';
 
 function isoToDisplay(iso) {

@@ -236,8 +236,8 @@ export default function WorkerDetail() {
       try {
         const [gRes, pRes, cRes] = await Promise.all([
           godownService.getGodowns({ per_page: 100 }),
-          productService.getProducts({ per_page: 200 }),
-          clientService.getClients({ per_page: 200 }),
+          productService.getProducts({ per_page: 1000 }),
+          clientService.getClients({ per_page: 1000 }),
         ]);
         setGodowns(gRes.data?.items || gRes.data || []);
         setProducts(pRes.data?.items || pRes.data || []);

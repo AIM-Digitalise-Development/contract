@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, ChevronDown, Check, X, Package } from 'lucide-react';
 
 /**
@@ -28,9 +29,25 @@ export default function SearchableProductSelect({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [coords, setCoords] = useState({ top: 0, left: 0, width: 320, openUp: false });
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const dropdownRef = useRef(null);
   const searchInputRef = useRef(null);
   const listRef = useRef(null);
+
+  const updatePosition = useCallback(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUp = spaceBelow < 320 && rect.top > spaceBelow;
+    setCoords({
+      top: openUp ? rect.top - 6 : rect.bottom + 6,
+      left: rect.left,
+      width: Math.max(rect.width, 280),
+      openUp,
+    });
+  }, []);
 
   // Find currently selected product
   const selectedProduct = useMemo(() => {
@@ -54,20 +71,27 @@ export default function SearchableProductSelect({
     });
   }, [products, searchTerm]);
 
-  // Click outside to close
+  // Click outside to close & reposition on scroll/resize
   useEffect(() => {
     function handleClickOutside(event) {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
+      const inContainer = containerRef.current && containerRef.current.contains(event.target);
+      const inDropdown = dropdownRef.current && dropdownRef.current.contains(event.target);
+      if (!inContainer && !inDropdown) {
         setIsOpen(false);
       }
     }
     if (isOpen) {
+      updatePosition();
       document.addEventListener('mousedown', handleClickOutside);
+      window.addEventListener('scroll', updatePosition, true);
+      window.addEventListener('resize', updatePosition);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
     };
-  }, [isOpen]);
+  }, [isOpen, updatePosition]);
 
   // Focus search input when dropdown opens
   useEffect(() => {
@@ -119,6 +143,7 @@ export default function SearchableProductSelect({
 
       {/* Trigger Button */}
       <div
+        ref={triggerRef}
         onClick={() => {
           if (!disabled) setIsOpen(!isOpen);
         }}
@@ -173,9 +198,20 @@ export default function SearchableProductSelect({
         </div>
       </div>
 
-      {/* Dropdown Floating Panel */}
-      {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-2xl z-[100] overflow-hidden flex flex-col animation-fadeIn max-h-[340px]">
+      {/* Dropdown Floating Panel via Portal (prevents clipping in scrollable containers) */}
+      {isOpen && createPortal(
+        <div
+          ref={dropdownRef}
+          style={{
+            position: 'fixed',
+            top: coords.openUp ? 'auto' : `${coords.top}px`,
+            bottom: coords.openUp ? `${window.innerHeight - coords.top}px` : 'auto',
+            left: `${coords.left}px`,
+            width: `${coords.width}px`,
+            zIndex: 9999,
+          }}
+          className="bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[340px]"
+        >
           {/* Live Search Input Bar */}
           <div className="p-2.5 border-b border-slate-100 bg-slate-50/80 sticky top-0 z-10">
             <div className="relative">
@@ -276,7 +312,8 @@ export default function SearchableProductSelect({
               })
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}

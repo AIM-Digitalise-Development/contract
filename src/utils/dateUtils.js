@@ -47,3 +47,4 @@ export function formatTimeOnly(value, fallback = '') {
   if (Number.isNaN(d.getTime())) return fallback;
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
+

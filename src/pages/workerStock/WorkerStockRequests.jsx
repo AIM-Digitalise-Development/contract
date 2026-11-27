@@ -118,8 +118,8 @@ export default function WorkerStockRequests() {
         const [empRes, gRes, pRes, cRes] = await Promise.all([
           employeeService.getEmployees({ role: 'worker', is_active: 1, per_page: 100 }).catch(() => ({ data: [] })),
           godownService.getGodowns({ is_active: 1, per_page: 100 }).catch(() => ({ data: [] })),
-          productService.getProducts({ is_active: 1, per_page: 200 }).catch(() => ({ data: [] })),
-          clientService.getClients({ per_page: 200 }).catch(() => ({ data: [] })),
+          productService.getProducts({ is_active: 1, per_page: 1000 }).catch(() => ({ data: [] })),
+          clientService.getClients({ per_page: 1000 }).catch(() => ({ data: [] })),
         ]);
 
         if (isMounted) {

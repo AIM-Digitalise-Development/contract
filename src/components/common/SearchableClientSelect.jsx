@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, ChevronDown, Check, X, Briefcase, MapPin } from 'lucide-react';
 
 /**
@@ -25,8 +26,24 @@ export default function SearchableClientSelect({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [coords, setCoords] = useState({ top: 0, left: 0, width: 320, openUp: false });
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const dropdownRef = useRef(null);
   const searchInputRef = useRef(null);
+
+  const updatePosition = useCallback(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUp = spaceBelow < 320 && rect.top > spaceBelow;
+    setCoords({
+      top: openUp ? rect.top - 6 : rect.bottom + 6,
+      left: rect.left,
+      width: Math.max(rect.width, 280),
+      openUp,
+    });
+  }, []);
 
   const selectedClient = useMemo(() => {
     if (!value && value !== 0) return null;
@@ -50,17 +67,24 @@ export default function SearchableClientSelect({
 
   useEffect(() => {
     function handleClickOutside(event) {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
+      const inContainer = containerRef.current && containerRef.current.contains(event.target);
+      const inDropdown = dropdownRef.current && dropdownRef.current.contains(event.target);
+      if (!inContainer && !inDropdown) {
         setIsOpen(false);
       }
     }
     if (isOpen) {
+      updatePosition();
       document.addEventListener('mousedown', handleClickOutside);
+      window.addEventListener('scroll', updatePosition, true);
+      window.addEventListener('resize', updatePosition);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
     };
-  }, [isOpen]);
+  }, [isOpen, updatePosition]);
 
   useEffect(() => {
     if (isOpen && searchInputRef.current) {
@@ -108,6 +132,7 @@ export default function SearchableClientSelect({
       <input type="hidden" name={name} id={id} value={value || ''} />
 
       <div
+        ref={triggerRef}
         onClick={() => {
           if (!disabled) setIsOpen(!isOpen);
         }}
@@ -158,10 +183,18 @@ export default function SearchableClientSelect({
         </div>
       </div>
 
-      {isOpen && !disabled && (
+      {isOpen && !disabled && createPortal(
         <div
-          className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-xl border border-slate-200 shadow-2xl z-[100] overflow-hidden flex flex-col"
-          style={{ minWidth: '100%' }}
+          ref={dropdownRef}
+          style={{
+            position: 'fixed',
+            top: coords.openUp ? 'auto' : `${coords.top}px`,
+            bottom: coords.openUp ? `${window.innerHeight - coords.top}px` : 'auto',
+            left: `${coords.left}px`,
+            width: `${coords.width}px`,
+            zIndex: 9999,
+          }}
+          className="bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[340px]"
         >
           <div className="p-2.5 bg-slate-50 border-b border-slate-200">
             <div className="relative">
@@ -243,7 +276,8 @@ export default function SearchableClientSelect({
               })
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {error && <span className="text-xs text-rose-600 font-medium">{error}</span>}
@@ -251,3 +285,4 @@ export default function SearchableClientSelect({
     </div>
   );
 }
+
