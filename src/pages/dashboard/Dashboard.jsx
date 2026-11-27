@@ -25,9 +25,10 @@ import {
   Package,
   Calendar
 } from 'lucide-react';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function Dashboard() {
-  const { user, isAdmin, isSupervisor } = useAuth();
+  const { user, isAdmin, isManager, isSupervisor } = useAuth();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     primaryGodowns: 0,
@@ -138,7 +139,7 @@ export default function Dashboard() {
                 Worker Directory
               </Button>
             </Link>
-            {(isAdmin || isSupervisor) && (
+            {(isAdmin || isManager || isSupervisor) && (
               <Link to="/approvals">
                 <Button variant="primary" size="sm" className="cursor-pointer bg-blue-600 hover:bg-blue-700">
                   Approval Center ({totalPending})
@@ -266,8 +267,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Supervisor/Admin Alert for Pending Approvals */}
-      {(isAdmin || isSupervisor) && totalPending > 0 && (
+      {/* Supervisor/Manager/Admin Alert for Pending Approvals */}
+      {(isAdmin || isManager || isSupervisor) && totalPending > 0 && (
         <div className="p-4 rounded-xl bg-amber-50/90 border border-amber-200 flex items-center justify-between flex-wrap gap-3 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center text-amber-800 shrink-0">
@@ -325,7 +326,7 @@ export default function Dashboard() {
                         {(e.entry_number || `ENTRY-${e.id}`).replace(/^#/, '')}
                       </td>
                       <td className="px-3 py-2.5 text-slate-500 whitespace-nowrap">
-                        {e.created_at ? new Date(e.created_at).toLocaleDateString() : '—'}
+                        {e.created_at ? formatDateDDMMYYYY(e.created_at) : '—'}
                       </td>
                       <td className="px-3 py-2.5 truncate max-w-[120px]" title={e.product?.name}>
                         {e.product?.name || `Product ${e.product_id}`}
@@ -377,7 +378,7 @@ export default function Dashboard() {
                         {(t.transfer_number || `TR-${t.id}`).replace(/^#/, '')}
                       </td>
                       <td className="px-3 py-2.5 text-slate-500 whitespace-nowrap">
-                        {t.created_at ? new Date(t.created_at).toLocaleDateString() : '—'}
+                        {t.created_at ? formatDateDDMMYYYY(t.created_at) : '—'}
                       </td>
                       <td className="px-3 py-2.5 truncate max-w-[130px]">
                         <span className="text-slate-900 font-medium">{t.source_godown?.name}</span>
@@ -431,7 +432,7 @@ export default function Dashboard() {
                         {(w.request_number || `REQ-${w.id}`).replace(/^#/, '')}
                       </td>
                       <td className="px-3 py-2.5 text-slate-500 whitespace-nowrap">
-                        {w.created_at ? new Date(w.created_at).toLocaleDateString() : '—'}
+                        {w.created_at ? formatDateDDMMYYYY(w.created_at) : '—'}
                       </td>
                       <td className="px-3 py-2.5 font-medium text-slate-900 truncate max-w-[120px]">
                         {w.worker?.name || 'Worker'}

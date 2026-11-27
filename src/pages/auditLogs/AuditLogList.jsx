@@ -21,6 +21,7 @@ import {
   Eye,
   FileText
 } from '../../components/common/Icons';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function AuditLogList() {
   const { user } = useAuth();
@@ -100,7 +101,7 @@ export default function AuditLogList() {
       const entity = (log.auditable_type || log.entity_type || '').split('\\').pop();
       return {
         log_id: String(log.id).replace(/^#+/, ''),
-        date: log.created_at ? new Date(log.created_at).toLocaleString() : '',
+        date: log.created_at ? formatDateTimeDDMMYYYY(log.created_at) : '',
         user: log.user?.name || log.user_name || 'System / Automated',
         action: log.event || log.action || '',
         entity: `${entity} ${log.auditable_id || log.entity_id || ''}`.trim(),
@@ -212,7 +213,7 @@ export default function AuditLogList() {
                         {log.id}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-gray-500 text-xs font-mono">
-                        {log.created_at ? new Date(log.created_at).toLocaleString() : '-'}
+                        {log.created_at ? formatDateTimeDDMMYYYY(log.created_at) : '-'}
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
@@ -285,7 +286,7 @@ export default function AuditLogList() {
                 <span className="font-semibold text-gray-600">IP Address:</span> {selectedLog.ip_address || '127.0.0.1'}
               </div>
               <div>
-                <span className="font-semibold text-gray-600">Timestamp:</span> {new Date(selectedLog.created_at).toLocaleString()}
+                <span className="font-semibold text-gray-600">Timestamp:</span> {formatDateTimeDDMMYYYY(selectedLog.created_at)}
               </div>
             </div>
 

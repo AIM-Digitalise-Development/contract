@@ -14,6 +14,8 @@ import PageHeader from '../../components/layout/PageHeader';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import Select from '../../components/common/Select';
+import SearchableProductSelect from '../../components/common/SearchableProductSelect';
+import SearchableClientSelect from '../../components/common/SearchableClientSelect';
 import Badge from '../../components/common/Badge';
 import Modal from '../../components/common/Modal';
 import Spinner from '../../components/common/Spinner';
@@ -23,6 +25,7 @@ import ErrorState from '../../components/common/ErrorState';
 import { exportToCSV } from '../../utils/csvExport';
 import { formatIndianPhone } from '../../utils/phoneUtils';
 import { Plus, Trash2, Package, Building, Calendar, MapPin, Download } from 'lucide-react';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function WorkerList() {
   const { user, isAdmin, isSupervisor, isManager } = useAuth();
@@ -366,7 +369,7 @@ export default function WorkerList() {
         const isHolding = (workerHoldingsMap[w.id] || 0) > 0;
         return {
           emp_id: `EMP-${w.id}`,
-          date_joined: w.created_at ? new Date(w.created_at).toLocaleDateString() : '',
+          date_joined: w.created_at ? formatDateDDMMYYYY(w.created_at) : '',
           name: w.name,
           phone: formatIndianPhone(w.phone),
           email: (w.email && !w.email.endsWith('.internal') && !w.email.startsWith('emp_')) ? w.email : '',
@@ -403,7 +406,7 @@ export default function WorkerList() {
               <Download className="w-3.5 h-3.5" />
               Download CSV
             </Button>
-            {(isAdmin || isSupervisor) && !isManager && (
+            {(isAdmin || isManager || isSupervisor) && (
               <Button
                 variant="primary"
                 onClick={() => handleOpenAssign()}
@@ -481,7 +484,7 @@ export default function WorkerList() {
                           EMP-{w.id}
                         </td>
                         <td className="px-5 py-3 text-slate-600 whitespace-nowrap">
-                          {w.created_at ? new Date(w.created_at).toLocaleDateString() : '-'}
+                          {w.created_at ? formatDateDDMMYYYY(w.created_at) : '-'}
                         </td>
                         <td className="px-5 py-3">
                           <Link
@@ -525,7 +528,7 @@ export default function WorkerList() {
                         </td>
                         <td className="px-5 py-3 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            {(isAdmin || isSupervisor) && !isManager && (
+                            {(isAdmin || isManager || isSupervisor) && (
                               <Button
                                 variant="secondary"
                                 size="sm"
@@ -703,19 +706,11 @@ export default function WorkerList() {
                         <label className="text-[11px] font-semibold text-slate-600 block mb-0.5">
                           Select Product / Material <span className="text-rose-500">*</span>
                         </label>
-                        <Select
+                        <SearchableProductSelect
+                          products={products}
                           value={item.product_id}
-                          onChange={(e) => handleItemChange(index, 'product_id', e.target.value)}
-                          options={[
-                            { value: '', label: 'Choose Material / Product...' },
-                            ...products.map((p) => {
-                              const stock = assignForm.source_godown_id ? (godownStockMap[p.id] ?? 0) : null;
-                              return {
-                                value: p.id,
-                                label: `${p.name} (${p.code}) ${stock !== null ? `— Live: ${stock} ${p.unit}` : ''}`,
-                              };
-                            }),
-                          ]}
+                          onChange={(selectedId) => handleItemChange(index, 'product_id', selectedId)}
+                          placeholder="Search by product name or SKU..."
                           required
                         />
                       </div>
@@ -766,16 +761,11 @@ export default function WorkerList() {
                 </span>
                 <span className="text-[10px] text-indigo-700">Required</span>
               </label>
-              <Select
+              <SearchableClientSelect
+                clients={clients}
                 value={assignForm.client_id}
-                onChange={(e) => handleClientChange(e.target.value)}
-                options={[
-                  { value: '', label: 'Select Client Project...' },
-                  ...clients.map((c) => ({
-                    value: c.id,
-                    label: `${c.name} - ${c.location || 'Site'} (${formatIndianPhone(c.contact_number) || 'No contact'})`,
-                  })),
-                ]}
+                onChange={(selectedId) => handleClientChange(selectedId)}
+                placeholder="Search client by name, phone, or location..."
                 required
               />
             </div>

@@ -19,6 +19,7 @@ import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
 import { exportToCSV } from '../../utils/csvExport';
 import { Download } from 'lucide-react';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function TransferList() {
   const { user } = useAuth();
@@ -175,7 +176,7 @@ export default function TransferList() {
       ];
       const data = exportData.map((t) => ({
         transfer_id: String(t.transfer_number || t.id).replace(/^#+/, ''),
-        date: t.created_at ? new Date(t.created_at).toLocaleDateString() : '',
+        date: t.created_at ? formatDateDDMMYYYY(t.created_at) : '',
         product: t.product?.name || '',
         source: t.source_godown?.name || '',
         destination: t.destination_godown?.name || '',
@@ -289,7 +290,7 @@ export default function TransferList() {
                     <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="px-6 py-4 font-mono text-xs font-semibold text-slate-900">{cleanTransferId}</td>
                       <td className="px-6 py-4 text-xs text-slate-600 whitespace-nowrap">
-                        {t.created_at ? new Date(t.created_at).toLocaleDateString() : '—'}
+                        {t.created_at ? formatDateDDMMYYYY(t.created_at) : '—'}
                       </td>
                       <td className="px-6 py-4 font-medium text-slate-900">{t.product?.name}</td>
                       <td className="px-6 py-4 text-slate-700">{t.source_godown?.name}</td>

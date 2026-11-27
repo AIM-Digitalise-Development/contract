@@ -15,6 +15,7 @@ import Spinner from '../../components/common/Spinner';
 import Pagination from '../../components/common/Pagination';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
+import { formatDateDDMMYYYY } from '../../utils/dateUtils';
 import { exportToCSV } from '../../utils/csvExport';
 import { Download, Calculator } from 'lucide-react';
 
@@ -255,11 +256,10 @@ export default function ProductList({ embedded = false }) {
         filename: `Product_Catalog_${new Date().toISOString().slice(0, 10)}.csv`,
         columns: [
           { label: 'SKU / Code', key: 'code' },
-          { label: 'Procurement Date', format: (p) => p.procurement_date || '—' },
+          { label: 'Procurement Date', format: (p) => formatDateDDMMYYYY(p.procurement_date) },
           { label: 'Product Name', key: 'name' },
           { label: 'Measurement Unit', key: 'unit' },
           { label: 'Purchase Rate (₹)', format: (p) => (p.purchase_rate ? `₹${Number(p.purchase_rate).toFixed(2)}` : '—') },
-          { label: 'Procurement Source', format: (p) => p.procurement_from || '—' },
           { label: 'Min Stock Alert', format: (p) => (p.min_stock_alert ? `${p.min_stock_alert} ${p.unit}` : '0') },
           { label: 'Status', key: 'status' },
           { label: 'Description', format: (p) => p.description || '' },
@@ -375,7 +375,6 @@ export default function ProductList({ embedded = false }) {
                   <th className="px-4 py-3.5 min-w-[200px]">Product Name</th>
                   <th className="px-3.5 py-3.5 whitespace-nowrap text-center">Unit</th>
                   <th className="px-3.5 py-3.5 text-right whitespace-nowrap">Rate of Purchase</th>
-                  <th className="px-4 py-3.5 min-w-[150px]">Procurement Source</th>
                   <th className="px-3.5 py-3.5 text-right whitespace-nowrap">Min Alert</th>
                   <th className="px-3.5 py-3.5 text-center whitespace-nowrap">Status</th>
                   <th className="px-4 py-3.5 text-right whitespace-nowrap">Actions</th>
@@ -390,7 +389,7 @@ export default function ProductList({ embedded = false }) {
                         {cleanCode}
                       </td>
                       <td className="px-3.5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
-                        {p.procurement_date || '—'}
+                        {formatDateDDMMYYYY(p.procurement_date)}
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="font-semibold text-slate-900">{p.name}</div>
@@ -409,9 +408,6 @@ export default function ProductList({ embedded = false }) {
                         ) : (
                           '—'
                         )}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-700">
-                        {p.procurement_from || '—'}
                       </td>
                       <td className="px-3.5 py-3.5 text-right whitespace-nowrap text-xs">
                         {p.min_stock_alert ? (
@@ -433,16 +429,18 @@ export default function ProductList({ embedded = false }) {
                             <Button size="sm" variant="secondary" onClick={() => handleOpenEdit(p)}>
                               Edit
                             </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              onClick={() => {
-                                setProductToDelete(p);
-                                setDeleteConfirmOpen(true);
-                              }}
-                            >
-                              Delete
-                            </Button>
+                            {isAdmin && (
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                onClick={() => {
+                                  setProductToDelete(p);
+                                  setDeleteConfirmOpen(true);
+                                }}
+                              >
+                                Delete
+                              </Button>
+                            )}
                           </div>
                         ) : (
                           <span className="text-xs text-slate-400 italic">View only</span>
@@ -522,18 +520,11 @@ export default function ProductList({ embedded = false }) {
 
           {/* Procurement Information */}
           <div className="pt-2 border-t border-slate-100">
-            <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Procurement Details</h4>
+            <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Reference Date</h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
-                label="Procurement From"
-                name="procurement_from"
-                placeholder="e.g. Apex Industrial Supplies"
-                value={formData.procurement_from}
-                onChange={(e) => setFormData({ ...formData, procurement_from: e.target.value })}
-              />
-              <Input
                 type="date"
-                label="Procurement Date"
+                label="Date"
                 name="procurement_date"
                 value={formData.procurement_date}
                 onChange={(e) => setFormData({ ...formData, procurement_date: e.target.value })}

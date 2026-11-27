@@ -47,6 +47,7 @@ import {
   Search,
 } from 'lucide-react';
 import { exportToCSV } from '../../utils/csvExport';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function StockOverview() {
   const { user, isAdmin } = useAuth();
@@ -148,6 +149,7 @@ export default function StockOverview() {
     quantity: '',
     unit_price: '',
     internal_location: '',
+    procurement_from: '',
     remarks: '',
   });
 
@@ -444,6 +446,7 @@ export default function StockOverview() {
       quantity: '',
       unit_price: firstProduct?.purchase_rate ? String(firstProduct.purchase_rate) : '',
       internal_location: '',
+      procurement_from: '',
       remarks: '',
     });
     setSelectedImageFile(null);
@@ -473,6 +476,9 @@ export default function StockOverview() {
       }
       if (entryFormData.internal_location) {
         formData.append('internal_location', entryFormData.internal_location.trim());
+      }
+      if (entryFormData.procurement_from) {
+        formData.append('procurement_from', entryFormData.procurement_from.trim());
       }
       if (entryFormData.remarks) {
         formData.append('remarks', entryFormData.remarks.trim());
@@ -533,13 +539,17 @@ export default function StockOverview() {
           columns: [
             { label: 'Product SKU', key: 'product_code' },
             { label: 'Product Name', key: 'product_name' },
+            { label: 'Description', format: (item) => item.description || '—' },
             { label: 'Category', key: 'category' },
             { label: 'Unit', key: 'unit' },
             { label: 'Opening Stock', key: 'opening_qty' },
             { label: 'Total Stock In', key: 'inbound_qty' },
+            { label: 'Returned', key: 'returned_qty' },
             { label: 'Total Stock Out', key: 'outbound_qty' },
             { label: 'Adjustments', key: 'adjustments_qty' },
             { label: 'Closing Stock', key: 'closing_qty' },
+            { label: 'FIFO Unit Cost (₹)', format: (item) => Number(item.fifo_unit_cost || 0).toFixed(2) },
+            { label: 'Closing Stock Value (₹)', format: (item) => Number(item.closing_stock_value || 0).toFixed(2) },
             { label: 'Last Transaction Date', key: 'last_transaction_formatted' },
             { label: 'Reporting Date', format: () => closingData.label || 'Today' },
             { 
@@ -580,10 +590,11 @@ export default function StockOverview() {
           filename: `Stock_List_Approval_${new Date().toISOString().slice(0, 10)}.csv`,
           columns: [
             { label: 'Entry ID', format: (e) => String(e.entry_number || e.id).replace(/^#+/, '') },
-            { label: 'Date', format: (e) => e.entry_date_formatted || (e.entry_date ? new Date(e.entry_date).toLocaleDateString() : (e.created_at ? new Date(e.created_at).toLocaleDateString() : '—')) },
+            { label: 'Date', format: (e) => e.entry_date_formatted || (e.entry_date ? formatDateDDMMYYYY(e.entry_date) : (e.created_at ? formatDateDDMMYYYY(e.created_at) : '—')) },
             { label: 'Product', format: (e) => e.product?.name || 'Product' },
             { label: 'Godown', format: (e) => e.godown?.name || 'Godown' },
             { label: 'Location', format: (e) => e.internal_location || '—' },
+            { label: 'Procurement From', format: (e) => e.procurement_from || '—' },
             { label: 'Quantity', format: (e) => `${e.quantity} ${e.product?.unit || ''}` },
             { label: 'Buying Price (₹)', format: (e) => e.unit_price ? Number(e.unit_price).toFixed(2) : '—' },
             { label: 'Total Value (₹)', format: (e) => (e.unit_price && e.quantity) ? (Number(e.unit_price) * Number(e.quantity)).toFixed(2) : '—' },
@@ -624,7 +635,7 @@ export default function StockOverview() {
             { label: 'Godown Type', format: (s) => s.godown?.type || '—' },
             { label: 'Available Stock', key: 'quantity' },
             { label: 'Unit', format: (s) => s.product?.unit || 'units' },
-            { label: 'Last Movement', format: (s) => (s.updated_at ? new Date(s.updated_at).toLocaleDateString() : '—') },
+            { label: 'Last Movement', format: (s) => (s.updated_at ? formatDateDDMMYYYY(s.updated_at) : '—') },
           ],
           data: exportData,
         });
@@ -654,7 +665,7 @@ export default function StockOverview() {
           filename: `Godown_Transactions_${new Date().toISOString().slice(0, 10)}.csv`,
           columns: [
             { label: 'Transfer ID', format: (t) => String(t.reference_number || t.id).replace(/^#+/, '') },
-            { label: 'Date', format: (t) => (t.created_at ? new Date(t.created_at).toLocaleDateString() : '—') },
+            { label: 'Date', format: (t) => (t.created_at ? formatDateDDMMYYYY(t.created_at) : '—') },
             { label: 'Movement Type', key: 'type' },
             { label: 'Godown', format: (t) => t.godown?.name || 'Godown' },
             { label: 'Product', format: (t) => t.product?.name || 'Product' },
@@ -692,7 +703,7 @@ export default function StockOverview() {
           filename: `Worker_Transactions_${new Date().toISOString().slice(0, 10)}.csv`,
           columns: [
             { label: 'Transfer ID', format: (t) => String(t.reference_number || t.id).replace(/^#+/, '') },
-            { label: 'Date', format: (t) => (t.created_at ? new Date(t.created_at).toLocaleDateString() : '—') },
+            { label: 'Date', format: (t) => (t.created_at ? formatDateDDMMYYYY(t.created_at) : '—') },
             { label: 'Movement Type', key: 'type' },
             { label: 'Worker', format: (t) => t.worker?.name || 'Worker' },
             { label: 'Client / Project', format: (t) => t.client?.name || 'Project' },
@@ -1003,7 +1014,9 @@ export default function StockOverview() {
                 <div className="text-2xl font-black font-mono">
                   {Number(closingData.summary?.total_closing_stock || 0).toLocaleString()}
                 </div>
-                <div className="text-[10px] text-blue-200 font-medium">Net available balance</div>
+                <div className="text-[10px] text-blue-200 font-medium">
+                  FIFO Value: ₹{Number(closingData.summary?.total_closing_stock_value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
               </div>
             </div>
 
@@ -1086,13 +1099,17 @@ export default function StockOverview() {
                     <tr>
                       <th className="px-4 py-3.5">Product SKU</th>
                       <th className="px-4 py-3.5">Product Name</th>
+                      <th className="px-4 py-3.5 min-w-[180px]">Description</th>
                       <th className="px-4 py-3.5">Category</th>
                       <th className="px-3 py-3.5">Unit</th>
                       <th className="px-4 py-3.5 text-right">Opening Stock</th>
                       <th className="px-4 py-3.5 text-right">Total Stock In</th>
+                      <th className="px-4 py-3.5 text-right">Returned</th>
                       <th className="px-4 py-3.5 text-right">Total Stock Out</th>
                       <th className="px-4 py-3.5 text-right">Adjustments</th>
                       <th className="px-4 py-3.5 text-right">Closing Stock</th>
+                      <th className="px-4 py-3.5 text-right">FIFO Unit Cost</th>
+                      <th className="px-4 py-3.5 text-right">Closing Value (FIFO)</th>
                       <th className="px-4 py-3.5">Last Transaction Date</th>
                       <th className="px-3 py-3.5 text-center">Status</th>
                       <th className="px-4 py-3.5 text-right">Action</th>
@@ -1111,6 +1128,11 @@ export default function StockOverview() {
                           <td className="px-4 py-3.5 font-semibold text-slate-900">
                             {item.product_name}
                           </td>
+                          <td className="px-4 py-3.5 text-slate-600 text-xs max-w-[220px]">
+                            <div className="line-clamp-2" title={item.description || ''}>
+                              {item.description || '—'}
+                            </div>
+                          </td>
                           <td className="px-4 py-3.5 text-slate-600 font-medium">
                             <span className="inline-block px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-700">
                               {item.category || 'General'}
@@ -1126,6 +1148,15 @@ export default function StockOverview() {
                             {item.inbound_qty > 0 ? (
                               <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
                                 +{Number(item.inbound_qty).toLocaleString()}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 font-mono">0</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                            {item.returned_qty > 0 ? (
+                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200 font-mono">
+                                +{Number(item.returned_qty).toLocaleString()}
                               </span>
                             ) : (
                               <span className="text-slate-400 font-mono">0</span>
@@ -1158,6 +1189,35 @@ export default function StockOverview() {
                               {Number(item.closing_qty).toLocaleString()}
                             </span>{' '}
                             <span className="text-[10px] text-slate-400 uppercase">{item.unit}</span>
+                          </td>
+                          <td className="px-4 py-3.5 text-right whitespace-nowrap font-mono text-xs text-slate-700">
+                            {item.closing_qty > 0 && item.fifo_unit_cost > 0 ? (
+                              <span>₹{Number(item.fifo_unit_cost).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                            {item.closing_qty > 0 ? (
+                              <div
+                                title={
+                                  Array.isArray(item.fifo_batches) && item.fifo_batches.length > 0
+                                    ? item.fifo_batches.map((b) => `${b.qty} × ₹${b.unit_price} = ₹${b.value}`).join(' | ')
+                                    : ''
+                                }
+                              >
+                                <span className="font-mono font-bold text-emerald-700">
+                                  ₹{Number(item.closing_stock_value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
+                                {Array.isArray(item.fifo_batches) && item.fifo_batches.length > 1 && (
+                                  <span className="block text-[10px] text-slate-400 font-mono">
+                                    {item.fifo_batches.length} FIFO batches
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-slate-400 font-mono">₹0.00</span>
+                            )}
                           </td>
                           <td className="px-4 py-3.5 text-slate-500 whitespace-nowrap font-mono text-[11px]">
                             {item.last_transaction_formatted || '—'}
@@ -1251,6 +1311,7 @@ export default function StockOverview() {
                       <th className="px-5 py-3.5">Product</th>
                       <th className="px-5 py-3.5">Godown</th>
                       <th className="px-5 py-3.5">Location</th>
+                      <th className="px-5 py-3.5">Procurement From</th>
                       <th className="px-5 py-3.5 text-right">Quantity</th>
                       <th className="px-5 py-3.5 text-right">Buying Price</th>
                       <th className="px-5 py-3.5">Requester</th>
@@ -1269,7 +1330,7 @@ export default function StockOverview() {
                           </td>
                           <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">
                             <div className="font-medium text-slate-900">
-                              {entry.entry_date_formatted || (entry.entry_date ? new Date(entry.entry_date).toLocaleDateString() : (entry.created_at ? new Date(entry.created_at).toLocaleDateString() : '—'))}
+                              {entry.entry_date_formatted || (entry.entry_date ? formatDateDDMMYYYY(entry.entry_date) : (entry.created_at ? formatDateDDMMYYYY(entry.created_at) : '—'))}
                             </div>
                             {entry.entry_date && entry.created_at && entry.entry_date !== entry.created_at.slice(0, 10) && (
                               <span className="text-[10px] text-amber-600 font-semibold block">
@@ -1280,6 +1341,7 @@ export default function StockOverview() {
                           <td className="px-5 py-3.5 font-medium text-slate-900">{entry.product?.name}</td>
                           <td className="px-5 py-3.5 text-slate-800">{entry.godown?.name}</td>
                           <td className="px-5 py-3.5 text-slate-500">{entry.internal_location || '—'}</td>
+                          <td className="px-5 py-3.5 text-slate-700 font-medium">{entry.procurement_from || '—'}</td>
                           <td className="px-5 py-3.5 text-right font-bold text-slate-900">
                             {entry.quantity} {entry.product?.unit}
                           </td>
@@ -1484,7 +1546,7 @@ export default function StockOverview() {
                           <span className="text-slate-500">{item.product?.unit}</span>
                         </td>
                         <td className="px-5 py-3.5 text-right text-slate-500 whitespace-nowrap">
-                          {item.updated_at ? new Date(item.updated_at).toLocaleDateString() : '—'}
+                          {item.updated_at ? formatDateDDMMYYYY(item.updated_at) : '—'}
                         </td>
                         <td className="px-5 py-3.5 text-right whitespace-nowrap">
                           <button
@@ -1539,7 +1601,7 @@ export default function StockOverview() {
                             {cleanRef}
                           </td>
                           <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">
-                            {tx.created_at ? new Date(tx.created_at).toLocaleDateString() : '—'}
+                            {tx.created_at ? formatDateDDMMYYYY(tx.created_at) : '—'}
                           </td>
                           <td className="px-5 py-3.5 whitespace-nowrap">
                             <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
@@ -1663,7 +1725,7 @@ export default function StockOverview() {
                             {cleanRef}
                           </td>
                           <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">
-                            {tx.created_at ? new Date(tx.created_at).toLocaleString() : '—'}
+                            {tx.created_at ? formatDateTimeDDMMYYYY(tx.created_at) : '—'}
                           </td>
                           <td className="px-5 py-3.5">
                             <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
@@ -1814,12 +1876,21 @@ export default function StockOverview() {
             />
           </div>
 
-          <Input
-            label="Internal Shelf / Bay Location"
-            placeholder="e.g. Aisle 3, Rack B"
-            value={entryFormData.internal_location}
-            onChange={(e) => setEntryFormData({ ...entryFormData, internal_location: e.target.value })}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Internal Shelf / Bay Location"
+              placeholder="e.g. Aisle 3, Rack B"
+              value={entryFormData.internal_location}
+              onChange={(e) => setEntryFormData({ ...entryFormData, internal_location: e.target.value })}
+            />
+
+            <Input
+              label="Procurement From"
+              placeholder="e.g. Apex Industrial Supplies"
+              value={entryFormData.procurement_from}
+              onChange={(e) => setEntryFormData({ ...entryFormData, procurement_from: e.target.value })}
+            />
+          </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1874,7 +1945,7 @@ export default function StockOverview() {
               <div className="flex justify-between py-1 border-b border-emerald-100">
                 <span className="text-emerald-800">Procurement Date:</span>
                 <span className="font-semibold text-emerald-950">
-                  {selectedEntryToApprove.entry_date_formatted || (selectedEntryToApprove.entry_date ? new Date(selectedEntryToApprove.entry_date).toLocaleDateString() : (selectedEntryToApprove.created_at ? new Date(selectedEntryToApprove.created_at).toLocaleDateString() : '—'))}
+                  {selectedEntryToApprove.entry_date_formatted || (selectedEntryToApprove.entry_date ? formatDateDDMMYYYY(selectedEntryToApprove.entry_date) : (selectedEntryToApprove.created_at ? formatDateDDMMYYYY(selectedEntryToApprove.created_at) : '—'))}
                   {selectedEntryToApprove.entry_date && selectedEntryToApprove.created_at && selectedEntryToApprove.entry_date !== selectedEntryToApprove.created_at.slice(0, 10) && (
                     <span className="ml-1.5 text-[10px] text-amber-700 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded font-medium">Backdated</span>
                   )}

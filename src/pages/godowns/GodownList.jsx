@@ -18,6 +18,7 @@ import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
 import { exportToCSV } from '../../utils/csvExport';
 import { Download } from 'lucide-react';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function GodownList({ embedded = false }) {
   const { isAdmin, isManager, isSupervisor } = useAuth();
@@ -188,7 +189,7 @@ export default function GodownList({ embedded = false }) {
         filename: `Godown_List_${new Date().toISOString().slice(0, 10)}.csv`,
         columns: [
           { label: 'Code / ID', format: (g) => String(g.code || g.id).replace(/^#+/, '') },
-          { label: 'Date', format: (g) => (g.created_at ? new Date(g.created_at).toLocaleDateString() : '—') },
+          { label: 'Date', format: (g) => (g.created_at ? formatDateDDMMYYYY(g.created_at) : '—') },
           { label: 'Godown Name', key: 'name' },
           { label: 'Type', key: 'type' },
           { label: 'Location', format: (g) => g.location || '—' },
@@ -218,7 +219,7 @@ export default function GodownList({ embedded = false }) {
           { label: 'Product Code', format: (s) => s.product?.code || '—' },
           { label: 'Available Balance', key: 'quantity' },
           { label: 'Unit', format: (s) => s.product?.unit || 'units' },
-          { label: 'Last Movement', format: (s) => (s.updated_at ? new Date(s.updated_at).toLocaleDateString() : '—') },
+          { label: 'Last Movement', format: (s) => (s.updated_at ? formatDateDDMMYYYY(s.updated_at) : '—') },
         ],
         data: detailsStock,
       });
@@ -355,7 +356,7 @@ export default function GodownList({ embedded = false }) {
                         {cleanCode}
                       </td>
                       <td className="px-4 py-3.5 text-xs text-slate-500 whitespace-nowrap">
-                        {g.created_at ? new Date(g.created_at).toLocaleDateString() : '—'}
+                        {g.created_at ? formatDateDDMMYYYY(g.created_at) : '—'}
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-slate-900">{g.name}</td>
                       <td className="px-3.5 py-3.5 text-center whitespace-nowrap">
@@ -423,16 +424,18 @@ export default function GodownList({ embedded = false }) {
                               >
                                 Edit
                               </Button>
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                onClick={() => {
-                                  setGodownToDelete(g);
-                                  setDeleteConfirmOpen(true);
-                                }}
-                              >
-                                Delete
-                              </Button>
+                              {isAdmin && (
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  onClick={() => {
+                                    setGodownToDelete(g);
+                                    setDeleteConfirmOpen(true);
+                                  }}
+                                >
+                                  Delete
+                                </Button>
+                              )}
                             </>
                           ) : (
                             <span className="text-xs text-slate-400 italic">View only</span>
@@ -577,7 +580,7 @@ export default function GodownList({ embedded = false }) {
                       {s.quantity} {s.product?.unit}
                     </td>
                     <td className="p-2.5 text-right text-slate-500">
-                      {s.updated_at ? new Date(s.updated_at).toLocaleDateString() : '—'}
+                      {s.updated_at ? formatDateDDMMYYYY(s.updated_at) : '—'}
                     </td>
                   </tr>
                 ))}

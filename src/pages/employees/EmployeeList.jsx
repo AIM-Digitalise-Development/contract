@@ -19,6 +19,7 @@ import ErrorState from '../../components/common/ErrorState';
 import { exportToCSV } from '../../utils/csvExport';
 import { formatIndianPhone } from '../../utils/phoneUtils';
 import { Download } from 'lucide-react';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function EmployeeList({ embedded = false }) {
   const { user, isAdmin, isSupervisor, isManager } = useAuth();
@@ -292,7 +293,7 @@ export default function EmployeeList({ embedded = false }) {
         filename: `Personnel_List_${new Date().toISOString().slice(0, 10)}.csv`,
         columns: [
           { label: 'Employee ID', format: (e) => `EMP-${e.id}` },
-          { label: 'Date', format: (e) => (e.created_at ? new Date(e.created_at).toLocaleDateString() : '-') },
+          { label: 'Date', format: (e) => (e.created_at ? formatDateDDMMYYYY(e.created_at) : '-') },
           { label: 'Full Name', key: 'name' },
           { 
             label: 'Email / Login ID', 
@@ -438,7 +439,7 @@ export default function EmployeeList({ embedded = false }) {
                         EMP-{emp.id}
                       </td>
                       <td className="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
-                        {emp.created_at ? new Date(emp.created_at).toLocaleDateString() : '-'}
+                        {emp.created_at ? formatDateDDMMYYYY(emp.created_at) : '-'}
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-slate-900">
                         {emp.name}
@@ -509,7 +510,7 @@ export default function EmployeeList({ embedded = false }) {
                               <Button size="sm" variant="secondary" onClick={() => handleOpenEdit(emp)}>
                                 Edit
                               </Button>
-                              {user?.id !== emp.id && (
+                              {isAdmin && user?.id !== emp.id && (
                                 <Button
                                   size="sm"
                                   variant="danger"

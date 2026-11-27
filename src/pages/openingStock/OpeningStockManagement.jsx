@@ -31,6 +31,7 @@ import {
   ArrowRight,
   Info,
 } from 'lucide-react';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function OpeningStockManagement() {
   const { user, isAdmin } = useAuth();
@@ -438,7 +439,7 @@ export default function OpeningStockManagement() {
                 <Calendar className="w-4 h-4 text-amber-600" />
               </div>
               <div className="text-base font-bold text-slate-900">
-                {importRecord?.created_at ? new Date(importRecord.created_at).toLocaleDateString() : 'Confirmed'}
+                {importRecord?.created_at ? formatDateDDMMYYYY(importRecord.created_at) : 'Confirmed'}
               </div>
               <div className="text-[11px] text-slate-400 mt-1">Recorded by {importRecord?.importer?.name || 'Admin'}</div>
             </div>

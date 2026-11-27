@@ -20,6 +20,7 @@ import { useToast } from '../../context/ToastContext';
 import workerStockService from '../../services/workerStockService';
 import { extractErrorMessage } from '../../services/api';
 import { formatIndianPhone } from '../../utils/phoneUtils';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function MaterialIssueSlipModal({ isOpen, onClose, request: initialRequest, onComplete }) {
   const { user, isAdmin, isSupervisor } = useAuth();
@@ -79,26 +80,26 @@ export default function MaterialIssueSlipModal({ isOpen, onClose, request: initi
   const clientPhone = formatIndianPhone(request.client?.contact_number);
   const clientLocation = request.work_location || request.client?.location || null;
   const workTitle = request.work_title || null;
-  const startDate = request.start_date ? new Date(request.start_date).toLocaleDateString() : null;
-  const endDate = request.end_date ? new Date(request.end_date).toLocaleDateString() : null;
+  const startDate = request.start_date ? formatDateDDMMYYYY(request.start_date) : null;
+  const endDate = request.end_date ? formatDateDDMMYYYY(request.end_date) : null;
 
   const godownName = request.source_godown?.name || request.godown?.name || 'Retail Warehouse';
   const godownLocation = request.source_godown?.location || 'Operational Site';
 
   const taskDescription = request.description || request.remarks || 'Standard site operations and material handover.';
   const supervisorRequester = request.requested_by?.name || request.requester?.name || 'Supervisor';
-  const supervisorDate = request.requested_at ? new Date(request.requested_at).toLocaleDateString() : new Date().toLocaleDateString();
+  const supervisorDate = request.requested_at ? formatDateDDMMYYYY(request.requested_at) : formatDateDDMMYYYY(new Date());
 
   const managerName = request.approved_by?.name || request.approver?.name || 'Manager';
   const managerSignature = request.manager_signature || `${managerName} (Approved)`;
   const managerDate = request.manager_signed_at 
-    ? new Date(request.manager_signed_at).toLocaleDateString() 
-    : request.approved_at ? new Date(request.approved_at).toLocaleDateString() : 'Approved';
+    ? formatDateDDMMYYYY(request.manager_signed_at) 
+    : request.approved_at ? formatDateDDMMYYYY(request.approved_at) : 'Approved';
 
   const isCompleted = Boolean(request.is_documentation_completed || request.documentation_completed_at || request.supervisor_signed_at);
   const isWorkCompleted = (request.status || '').toUpperCase() === 'COMPLETED' || Boolean(request.is_work_completed || request.completed_at);
   const completedDate = request.documentation_completed_at || request.supervisor_signed_at 
-    ? new Date(request.documentation_completed_at || request.supervisor_signed_at).toLocaleDateString() 
+    ? formatDateDDMMYYYY(request.documentation_completed_at || request.supervisor_signed_at) 
     : null;
 
   // Handle items list: multiple products or single legacy product
@@ -207,7 +208,7 @@ export default function MaterialIssueSlipModal({ isOpen, onClose, request: initi
               </div>
               {request.completed_at && (
                 <span className="text-[11px] text-teal-700 font-medium">
-                  Finished on: {new Date(request.completed_at).toLocaleDateString()}
+                  Finished on: {formatDateDDMMYYYY(request.completed_at)}
                 </span>
               )}
             </div>

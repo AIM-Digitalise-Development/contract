@@ -104,7 +104,7 @@ export function AuthProvider({ children }) {
     : normalizedRole;
 
   // Specific permission helpers
-  const canAssignStock = isAdmin || isSupervisor; // Manager CANNOT assign stock to workers
+  const canAssignStock = isAdmin || isManager || isSupervisor; // Admin, Manager, and Supervisor can assign stock
   const canApproveStock = isAdmin || isManager;   // Supervisor CANNOT approve; only Manager or Admin
 
   const hasRole = (allowedRoles) => {

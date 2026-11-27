@@ -53,6 +53,7 @@ import {
   Eye,
   CheckCheck,
 } from 'lucide-react';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function AuditEntry() {
   const { user, isAdmin, isSupervisor, isManager } = useAuth();
@@ -392,7 +393,7 @@ export default function AuditEntry() {
         filename: `Work_Material_Trace_Audit_${new Date().toISOString().slice(0, 10)}.csv`,
         columns: [
           { label: 'Voucher ID', format: (r) => String(r.request_number || r.id).replace(/^#+/, '') },
-          { label: 'Date', format: (r) => r.created_at ? new Date(r.created_at).toLocaleDateString() : '' },
+          { label: 'Date', format: (r) => r.created_at ? formatDateDDMMYYYY(r.created_at) : '' },
           { label: 'Client', format: (r) => r.client?.name || 'General Project' },
           { label: 'Location', format: (r) => r.work_location || r.client?.location || '' },
           { label: 'Worker Deployed', format: (r) => r.worker?.name || '' },
@@ -978,7 +979,7 @@ export default function AuditEntry() {
                             {cleanVoucherId}
                           </td>
                           <td className="px-5 py-3.5 whitespace-nowrap text-slate-600 font-mono text-[11px]">
-                            {r.created_at ? new Date(r.created_at).toLocaleDateString() : '—'}
+                            {r.created_at ? formatDateDDMMYYYY(r.created_at) : '—'}
                           </td>
                           <td className="px-5 py-3.5">
                             <div className="font-semibold text-slate-900">{r.client?.name || 'General Project'}</div>

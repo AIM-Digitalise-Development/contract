@@ -25,6 +25,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { Download } from 'lucide-react';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function ApprovalCenter({ initialTab = 'worker_stock' }) {
   const { user, isAdmin, isSupervisor, isManager } = useAuth();
@@ -198,7 +199,7 @@ export default function ApprovalCenter({ initialTab = 'worker_stock' }) {
           filename: `Worker_Stock_Approvals_${new Date().toISOString().slice(0, 10)}.csv`,
           columns: [
             { label: 'Voucher ID', format: (r) => String(r.request_number || r.id).replace(/^#+/, '') },
-            { label: 'Date', format: (r) => (r.requested_at ? new Date(r.requested_at).toLocaleDateString() : '—') },
+            { label: 'Date', format: (r) => (r.requested_at ? formatDateDDMMYYYY(r.requested_at) : '—') },
             { label: 'Client', format: (r) => r.client?.name || 'General' },
             { label: 'Worker', format: (r) => r.worker?.name || 'Worker' },
             { label: 'Start Date', format: (r) => r.start_date || '—' },
@@ -226,7 +227,7 @@ export default function ApprovalCenter({ initialTab = 'worker_stock' }) {
           filename: `Godown_Transfer_Approvals_${new Date().toISOString().slice(0, 10)}.csv`,
           columns: [
             { label: 'Transfer ID', format: (t) => String(t.transfer_number || t.id).replace(/^#+/, '') },
-            { label: 'Date', format: (t) => (t.created_at ? new Date(t.created_at).toLocaleDateString() : '—') },
+            { label: 'Date', format: (t) => (t.created_at ? formatDateDDMMYYYY(t.created_at) : '—') },
             { label: 'Source Godown', format: (t) => t.source_godown?.name || 'Primary Godown' },
             { label: 'Destination Godown', format: (t) => t.destination_godown?.name || 'Retail Godown' },
             { label: 'Product', format: (t) => t.product?.name || 'Product' },
@@ -344,7 +345,7 @@ export default function ApprovalCenter({ initialTab = 'worker_stock' }) {
                           {cleanReqId}
                         </td>
                         <td className="px-5 py-3.5 text-gray-600 whitespace-nowrap text-xs">
-                          {req.requested_at ? new Date(req.requested_at).toLocaleDateString() : '—'}
+                          {req.requested_at ? formatDateDDMMYYYY(req.requested_at) : '—'}
                         </td>
                         <td className="px-5 py-3.5">
                           {req.client ? (
@@ -499,7 +500,7 @@ export default function ApprovalCenter({ initialTab = 'worker_stock' }) {
                           {cleanTransferId}
                         </td>
                         <td className="px-5 py-3.5 text-gray-600 whitespace-nowrap text-xs">
-                          {tr.created_at ? new Date(tr.created_at).toLocaleDateString() : '—'}
+                          {tr.created_at ? formatDateDDMMYYYY(tr.created_at) : '—'}
                         </td>
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-1.5 text-xs">

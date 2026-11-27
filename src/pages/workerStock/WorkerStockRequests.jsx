@@ -12,6 +12,9 @@ import { extractErrorMessage, extractItems } from '../../services/api';
 import PageHeader from '../../components/layout/PageHeader';
 import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
+import Input from '../../components/common/Input';
+import SearchableProductSelect from '../../components/common/SearchableProductSelect';
+import SearchableClientSelect from '../../components/common/SearchableClientSelect';
 import Pagination from '../../components/common/Pagination';
 import MaterialIssueSlipModal from '../../components/workerStock/MaterialIssueSlipModal';
 import { exportToCSV } from '../../utils/csvExport';
@@ -29,6 +32,7 @@ import {
   UserCheck,
   ShieldAlert
 } from '../../components/common/Icons';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function WorkerStockRequests() {
   const { user, isAdmin, isSupervisor, isManager } = useAuth();
@@ -481,7 +485,7 @@ export default function WorkerStockRequests() {
     ];
     const data = safeRequests.map((req) => {
       const cleanVoucher = String(req.request_number || req.id).replace(/^#+/, '');
-      const dateStr = req.requested_at ? new Date(req.requested_at).toLocaleDateString() : (req.created_at ? new Date(req.created_at).toLocaleDateString() : '');
+      const dateStr = req.requested_at ? formatDateDDMMYYYY(req.requested_at) : (req.created_at ? formatDateDDMMYYYY(req.created_at) : '');
       const typeUpper = (req.type || req.request_type || '').toUpperCase();
       const isIssue = typeUpper === 'ISSUE' || typeUpper === 'GODOWN_TO_WORKER';
       let materialsStr = '';
@@ -521,7 +525,7 @@ export default function WorkerStockRequests() {
               <Download className="w-3.5 h-3.5" />
               Download CSV
             </Button>
-            {(isAdmin || isSupervisor) && !isManager && (
+            {(isAdmin || isManager || isSupervisor) && (
               <>
                 <Button
                   variant="primary"
@@ -620,7 +624,7 @@ export default function WorkerStockRequests() {
               <tbody className="divide-y divide-gray-200">
                 {safeRequests.map((req) => {
                   const cleanVoucher = String(req.request_number || req.id).replace(/^#+/, '');
-                  const dateStr = req.requested_at ? new Date(req.requested_at).toLocaleDateString() : (req.created_at ? new Date(req.created_at).toLocaleDateString() : '—');
+                  const dateStr = req.requested_at ? formatDateDDMMYYYY(req.requested_at) : (req.created_at ? formatDateDDMMYYYY(req.created_at) : '—');
                   const typeUpper = (req.type || req.request_type || '').toUpperCase();
                   const isIssue = typeUpper === 'ISSUE' || typeUpper === 'GODOWN_TO_WORKER';
                   const statusUpper = (req.status || '').toUpperCase();
@@ -786,12 +790,12 @@ export default function WorkerStockRequests() {
                 <Calendar className="w-3.5 h-3.5 text-slate-500" />
                 <span>Start Date</span> <span className="text-red-500">*</span>
               </label>
-              <input
+              <Input
                 type="date"
                 value={issueForm.start_date}
                 onChange={(e) => setIssueForm(prev => ({ ...prev, start_date: e.target.value }))}
                 required
-                className="w-full border border-gray-300 rounded-md p-1.5 text-xs focus:ring-corporate-blue"
+                className="text-xs py-1.5 px-2.5"
               />
             </div>
 
@@ -851,22 +855,13 @@ export default function WorkerStockRequests() {
                       </span>
 
                       <div className="flex-1 min-w-[200px]">
-                        <select
+                        <SearchableProductSelect
+                          products={safeProducts}
                           value={it.product_id}
-                          onChange={(e) => handleIssueItemChange(idx, 'product_id', e.target.value)}
+                          onChange={(selectedId) => handleIssueItemChange(idx, 'product_id', selectedId)}
+                          placeholder="Search by product name or SKU..."
                           required
-                          className="w-full border border-gray-300 rounded p-1.5 text-xs focus:ring-corporate-blue focus:border-corporate-blue"
-                        >
-                          <option value="">-- Choose Product / Material --</option>
-                          {safeProducts.map((p) => {
-                            const avail = issueForm.godown_id ? (godownStockMap[p.id] ?? 0) : null;
-                            return (
-                              <option key={p.id} value={p.id}>
-                                {p.name} ({p.sku || p.code || '—'}) {avail !== null ? `— Live: ${avail} ${p.unit}` : `- ${p.unit}`}
-                              </option>
-                            );
-                          })}
-                        </select>
+                        />
                         {it.product_id && (
                           <div className="mt-1 flex items-center gap-1.5 text-[11px]">
                             <span className="text-slate-500">Available in Godown:</span>
@@ -919,19 +914,13 @@ export default function WorkerStockRequests() {
                   </span>
                   <span className="text-[10px] text-indigo-700">Required</span>
                 </label>
-                <select
+                <SearchableClientSelect
+                  clients={clients}
                   value={issueForm.client_id}
-                  onChange={(e) => handleIssueClientChange(e.target.value)}
+                  onChange={(selectedId) => handleIssueClientChange(selectedId)}
+                  placeholder="Search client by name, phone, or location..."
                   required
-                  className="w-full border border-indigo-300 rounded-md p-2 text-xs focus:ring-corporate-blue focus:border-corporate-blue bg-indigo-50/30"
-                >
-                  <option value="">-- Choose Client Project --</option>
-                  {clients.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} — {c.location || 'Site'} ({c.contact_number || 'No phone'})
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               {selectedClientObj && (

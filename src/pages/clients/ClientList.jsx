@@ -35,6 +35,7 @@ import {
   Download,
   Calendar,
 } from 'lucide-react';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function ClientList({ embedded = false }) {
   const { isAdmin, isManager, isSupervisor } = useAuth();
@@ -243,7 +244,7 @@ export default function ClientList({ embedded = false }) {
       const data = exportData.map((c) => ({
         ...c,
         id: String(c.id).replace(/^#+/, ''),
-        created_at: c.created_at ? new Date(c.created_at).toLocaleDateString() : '',
+        created_at: c.created_at ? formatDateDDMMYYYY(c.created_at) : '',
         contact_number: formatIndianPhone(c.contact_number),
       }));
 
@@ -399,7 +400,7 @@ export default function ClientList({ embedded = false }) {
                       {c.id}
                     </td>
                     <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">
-                      {c.created_at ? new Date(c.created_at).toLocaleDateString() : '—'}
+                      {c.created_at ? formatDateDDMMYYYY(c.created_at) : '—'}
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">

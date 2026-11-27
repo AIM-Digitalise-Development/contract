@@ -13,6 +13,8 @@ import PageHeader from '../../components/layout/PageHeader';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import Select from '../../components/common/Select';
+import SearchableProductSelect from '../../components/common/SearchableProductSelect';
+import SearchableClientSelect from '../../components/common/SearchableClientSelect';
 import Badge from '../../components/common/Badge';
 import Modal from '../../components/common/Modal';
 import Spinner from '../../components/common/Spinner';
@@ -48,6 +50,7 @@ import {
   Briefcase,
   Download,
 } from 'lucide-react';
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function WorkerDetail() {
   const { id } = useParams();
@@ -914,7 +917,7 @@ export default function WorkerDetail() {
 
       return {
         voucher_id: cleanVoucher,
-        date: tx.created_at ? new Date(tx.created_at).toLocaleDateString() : '',
+        date: tx.created_at ? formatDateDDMMYYYY(tx.created_at) : '',
         client: clientObj?.name || 'Direct / Internal Work',
         location: req.work_location || tx.location || clientObj?.location || '',
         work_title: req.work_title || tx.remarks || 'Standard assignment',
@@ -940,7 +943,7 @@ export default function WorkerDetail() {
     return <ErrorState message={error || 'Worker not found.'} onRetry={fetchAll} />;
   }
 
-  const canManage = (isAdmin || isSupervisor) && !isManager;
+  const canManage = isAdmin || isManager || isSupervisor;
   const selectedAssignClient = clients.find((c) => String(c.id) === String(assignForm.client_id));
 
   return (
@@ -1172,8 +1175,8 @@ export default function WorkerDetail() {
                       </div>
                       <div className="text-[10px] text-slate-500">
                         {isCompleted && req.completed_at
-                          ? `Completed on ${new Date(req.completed_at).toLocaleDateString()}`
-                          : `Approved on ${req.approved_at ? new Date(req.approved_at).toLocaleDateString() : 'Recent'}`}
+                          ? `Completed on ${formatDateDDMMYYYY(req.completed_at)}`
+                          : `Approved on ${req.approved_at ? formatDateDDMMYYYY(req.approved_at) : 'Recent'}`}
                       </div>
                     </div>
                     <button
@@ -1290,7 +1293,7 @@ export default function WorkerDetail() {
                 <span>Assignment Schedule</span>
               </div>
               <div className="font-bold text-slate-900 text-sm">
-                {activeWorkAssignment.start_date ? new Date(activeWorkAssignment.start_date).toLocaleDateString() : 'Active'} → {activeWorkAssignment.end_date ? new Date(activeWorkAssignment.end_date).toLocaleDateString() : 'Ongoing'}
+                {activeWorkAssignment.start_date ? formatDateDDMMYYYY(activeWorkAssignment.start_date) : 'Active'} → {activeWorkAssignment.end_date ? formatDateDDMMYYYY(activeWorkAssignment.end_date) : 'Ongoing'}
               </div>
               <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
                 Live Deployment
@@ -1598,11 +1601,11 @@ export default function WorkerDetail() {
               <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
                 Start Date
               </label>
-              <input
+              <Input
                 type="date"
                 value={historyFilters.start_date}
                 onChange={(e) => setHistoryFilters({ ...historyFilters, start_date: e.target.value })}
-                className="w-full text-xs rounded-lg border border-slate-200 bg-white px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="text-xs py-1.5 px-2"
               />
             </div>
 
@@ -1611,11 +1614,11 @@ export default function WorkerDetail() {
               <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
                 End Date
               </label>
-              <input
+              <Input
                 type="date"
                 value={historyFilters.end_date}
                 onChange={(e) => setHistoryFilters({ ...historyFilters, end_date: e.target.value })}
-                className="w-full text-xs rounded-lg border border-slate-200 bg-white px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="text-xs py-1.5 px-2"
               />
             </div>
 
@@ -1712,8 +1715,8 @@ export default function WorkerDetail() {
                   const clientName = clientObj?.name || (tx.remarks && tx.remarks.includes('Client:') ? 'Client Project' : null);
                   const clientLocation = req.work_location || tx.location || clientObj?.location || '—';
                   const workTitle = req.work_title || (isUsage ? tx.remarks?.split('for')?.[1]?.trim() : null) || 'General Work';
-                  const startDate = req.start_date ? new Date(req.start_date).toLocaleDateString() : null;
-                  const endDate = req.end_date ? new Date(req.end_date).toLocaleDateString() : null;
+                  const startDate = req.start_date ? formatDateDDMMYYYY(req.start_date) : null;
+                  const endDate = req.end_date ? formatDateDDMMYYYY(req.end_date) : null;
 
                   const cleanVoucher = String(req.request_number || tx.reference_number || tx.id).replace(/^#+/, '');
 
@@ -1727,7 +1730,7 @@ export default function WorkerDetail() {
                       {/* 2. Date (Date strictly second column) */}
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="font-bold text-slate-900">
-                          {tx.created_at ? new Date(tx.created_at).toLocaleDateString() : '—'}
+                          {tx.created_at ? formatDateDDMMYYYY(tx.created_at) : '—'}
                         </div>
                         <div className="text-[10px] text-slate-500 font-mono">
                           {tx.created_at ? new Date(tx.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
@@ -1805,7 +1808,7 @@ export default function WorkerDetail() {
                             </span>
                             {(tx.completed_at || req.completed_at) && (
                               <span className="text-[10px] text-teal-700 ml-1">
-                                ({new Date(tx.completed_at || req.completed_at).toLocaleDateString()})
+                                ({formatDateDDMMYYYY(tx.completed_at || req.completed_at)})
                               </span>
                             )}
                           </div>
@@ -1968,19 +1971,11 @@ export default function WorkerDetail() {
                           <label className="text-[11px] font-semibold text-slate-600 block mb-0.5">
                             Select Material / Product <span className="text-rose-500">*</span>
                           </label>
-                          <Select
+                          <SearchableProductSelect
+                            products={products}
                             value={item.product_id}
-                            onChange={(e) => handleAssignItemChange(index, 'product_id', e.target.value)}
-                            options={[
-                              { value: '', label: 'Choose Material / Product...' },
-                              ...products.map((p) => {
-                                const stock = assignForm.source_godown_id ? (godownStockMap[p.id] ?? 0) : null;
-                                return {
-                                  value: p.id,
-                                  label: `${p.name} (${p.code}) ${stock !== null ? `— Live Stock: ${stock} ${p.unit}` : ''}`,
-                                };
-                              }),
-                            ]}
+                            onChange={(selectedId) => handleAssignItemChange(index, 'product_id', selectedId)}
+                            placeholder="Search by product name or SKU..."
                             required
                           />
                         </div>
@@ -2040,16 +2035,11 @@ export default function WorkerDetail() {
               <span className="text-[11px] text-indigo-700 font-medium">Required</span>
             </div>
 
-            <Select
+            <SearchableClientSelect
+              clients={clients}
               value={assignForm.client_id}
-              onChange={(e) => handleAssignClientChange(e.target.value)}
-              options={[
-                { value: '', label: 'Select Client / Work Project...' },
-                ...clients.map((c) => ({
-                  value: c.id,
-                  label: `${c.name} — ${c.location || 'Location N/A'} (${c.contact_number || 'No contact'})`,
-                })),
-              ]}
+              onChange={(selectedId) => handleAssignClientChange(selectedId)}
+              placeholder="Search client by name, phone, or location..."
               required
             />
 
@@ -2656,7 +2646,7 @@ export default function WorkerDetail() {
                     {selectedAssignmentToComplete.work_location || selectedAssignmentToComplete.client?.location || 'Site Location'}
                   </span>
                   <div className="text-[11px] text-indigo-700 font-medium">
-                    {selectedAssignmentToComplete.start_date ? new Date(selectedAssignmentToComplete.start_date).toLocaleDateString() : 'Active'} → {selectedAssignmentToComplete.end_date ? new Date(selectedAssignmentToComplete.end_date).toLocaleDateString() : 'Ongoing'}
+                    {selectedAssignmentToComplete.start_date ? formatDateDDMMYYYY(selectedAssignmentToComplete.start_date) : 'Active'} → {selectedAssignmentToComplete.end_date ? formatDateDDMMYYYY(selectedAssignmentToComplete.end_date) : 'Ongoing'}
                   </div>
                 </div>
               </div>
