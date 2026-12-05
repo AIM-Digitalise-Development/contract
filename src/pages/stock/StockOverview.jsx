@@ -40,17 +40,15 @@ import {
   TrendingDown,
   TrendingUp,
   RefreshCw,
-  Eye,
-  EyeOff,
-  Image as ImageIcon,
-  ExternalLink,
+  Pencil,
   Search,
 } from 'lucide-react';
 import { exportToCSV } from '../../utils/csvExport';
 import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateUtils';
 
 export default function StockOverview() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isManager, isSupervisor } = useAuth();
+  const canEditEntry = isAdmin || isManager || isSupervisor;
   const toast = useToast();
 
   // Tab 1: entries ('Stock List Approval')
@@ -124,12 +122,21 @@ export default function StockOverview() {
   const [approvingEntry, setApprovingEntry] = useState(false);
   const [approveRemarks, setApproveRemarks] = useState('');
 
-  // Reject Modal for pending entries
-  // Image Upload & View states for Stock Procurement
-  const [selectedImageFile, setSelectedImageFile] = useState(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState(null);
-  const [isViewImageModalOpen, setIsViewImageModalOpen] = useState(false);
-  const [viewingImageEntry, setViewingImageEntry] = useState(null);
+  // Edit Stock Procurement Modal states
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editFormData, setEditFormData] = useState({
+    entry_date: '',
+    godown_id: '',
+    product_id: '',
+    quantity: '',
+    unit_price: '',
+    internal_location: '',
+    procurement_from: '',
+    remarks: '',
+    modification_reason: '',
+  });
 
   const [closingCategoryFilter, setClosingCategoryFilter] = useState('');
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
@@ -428,6 +435,58 @@ export default function StockOverview() {
       toast.error(extractErrorMessage(err, 'Failed to delete stock entry.'));
     } finally {
       setDeletingEntryId(null);
+    }
+  };
+
+  const handleOpenEditEntry = (entry) => {
+    setEditingEntry(entry);
+    setEditFormData({
+      entry_date: entry.entry_date || (entry.created_at ? entry.created_at.slice(0, 10) : ''),
+      godown_id: entry.godown_id ? String(entry.godown_id) : '',
+      product_id: entry.product_id ? String(entry.product_id) : '',
+      quantity: entry.quantity !== null && entry.quantity !== undefined ? String(entry.quantity) : '',
+      unit_price: entry.unit_price !== null && entry.unit_price !== undefined ? String(entry.unit_price) : '',
+      internal_location: entry.internal_location || '',
+      procurement_from: entry.procurement_from || '',
+      remarks: entry.remarks || '',
+      modification_reason: '',
+    });
+    setIsEditModalOpen(true);
+  };
+
+  const handleSubmitEditEntry = async (e) => {
+    e.preventDefault();
+    if (!editingEntry) return;
+    if (!editFormData.modification_reason.trim()) {
+      toast.error('Please enter a Reason for Modification before saving.');
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const payload = {
+        entry_date: editFormData.entry_date || null,
+        godown_id: editFormData.godown_id ? Number(editFormData.godown_id) : undefined,
+        product_id: editFormData.product_id ? Number(editFormData.product_id) : undefined,
+        quantity: editFormData.quantity ? Number(editFormData.quantity) : undefined,
+        unit_price: editFormData.unit_price !== '' ? Number(editFormData.unit_price) : null,
+        internal_location: editFormData.internal_location.trim(),
+        procurement_from: editFormData.procurement_from.trim(),
+        remarks: editFormData.remarks.trim(),
+        modification_reason: editFormData.modification_reason.trim(),
+      };
+
+      await stockService.updateStockEntry(editingEntry.id, payload);
+      const cleanEntryNum = String(editingEntry.entry_number || editingEntry.id).replace(/^#+/, '');
+      toast.success(`Stock Procurement ${cleanEntryNum} updated & audit log recorded.`);
+      setIsEditModalOpen(false);
+      setEditingEntry(null);
+      fetchData(pagination.current_page || 1, perPage);
+      fetchLowStockAlerts();
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Failed to update stock procurement record.'));
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -1470,28 +1529,15 @@ export default function StockOverview() {
                           <td className="px-5 py-3.5 text-right whitespace-nowrap">
                             {entry.status === 'PENDING' ? (
                               <div className="flex items-center justify-end gap-1.5">
-                                {entry.image_url ? (
+                                {canEditEntry && (
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      setViewingImageEntry(entry);
-                                      setIsViewImageModalOpen(true);
-                                    }}
-                                    title="View attached image"
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition cursor-pointer"
+                                    onClick={() => handleOpenEditEntry(entry)}
+                                    title="Edit Stock Procurement"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition cursor-pointer"
                                   >
-                                    <Eye className="w-3.5 h-3.5" />
-                                    <span>View</span>
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled
-                                    title="No image available"
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-400 bg-slate-100 border border-slate-200 rounded-md opacity-60 cursor-not-allowed"
-                                  >
-                                    <EyeOff className="w-3.5 h-3.5" />
-                                    <span>No Image</span>
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    <span>Edit</span>
                                   </button>
                                 )}
                                 <Button
@@ -1524,28 +1570,15 @@ export default function StockOverview() {
                               </div>
                             ) : (
                               <div className="flex items-center justify-end gap-1.5">
-                                {entry.image_url ? (
+                                {canEditEntry && entry.status !== 'REJECTED' && (
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      setViewingImageEntry(entry);
-                                      setIsViewImageModalOpen(true);
-                                    }}
-                                    title="View attached image"
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition cursor-pointer"
+                                    onClick={() => handleOpenEditEntry(entry)}
+                                    title="Edit Stock Procurement"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition cursor-pointer"
                                   >
-                                    <Eye className="w-3.5 h-3.5" />
-                                    <span>View</span>
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled
-                                    title="No image available"
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-400 bg-slate-100 border border-slate-200 rounded-md opacity-60 cursor-not-allowed"
-                                  >
-                                    <EyeOff className="w-3.5 h-3.5" />
-                                    <span>No Image</span>
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    <span>Edit</span>
                                   </button>
                                 )}
                                 {isAdmin && (
@@ -2480,70 +2513,142 @@ export default function StockOverview() {
         </Modal>
       )}
 
-      {/* View Procurement Image Modal */}
+      {/* Edit Stock Procurement Modal */}
       <Modal
-        isOpen={isViewImageModalOpen}
+        isOpen={isEditModalOpen}
         onClose={() => {
-          setIsViewImageModalOpen(false);
-          setViewingImageEntry(null);
+          setIsEditModalOpen(false);
+          setEditingEntry(null);
         }}
-        title={`Procurement Document: ${viewingImageEntry?.entry_number || ''}`}
+        title={`Edit Stock Procurement — ${String(editingEntry?.entry_number || editingEntry?.id || '').replace(/^#+/, '')}`}
+        subtitle="Modify procurement details. All changes are reconciled with inventory and logged in the immutable audit trail."
       >
-        <div className="space-y-4">
-          <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs text-slate-700 grid grid-cols-2 gap-2">
-            <div>
-              <span className="font-semibold text-slate-500">Product:</span> {viewingImageEntry?.product?.name || '—'}
-            </div>
-            <div>
-              <span className="font-semibold text-slate-500">Quantity:</span> {viewingImageEntry?.quantity} {viewingImageEntry?.product?.unit || 'PCS'}
-            </div>
-            <div>
-              <span className="font-semibold text-slate-500">Godown:</span> {viewingImageEntry?.godown?.name || '—'}
-            </div>
-            <div>
-              <span className="font-semibold text-slate-500">Requester:</span> {viewingImageEntry?.requester?.name || 'Staff'}
-            </div>
-          </div>
-
-          <div className="flex justify-center bg-slate-900/5 rounded-xl p-2 border border-slate-200 overflow-hidden min-h-[220px] items-center">
-            {viewingImageEntry?.image_url ? (
-              <img
-                src={viewingImageEntry.image_url}
-                alt="Procurement Document"
-                className="max-h-[65vh] w-auto object-contain rounded shadow-xs"
-              />
-            ) : (
-              <div className="text-center p-8 text-slate-400">
-                <ImageIcon className="w-10 h-10 mx-auto mb-2 text-slate-300" />
-                <p className="text-sm font-semibold text-slate-600">No image available</p>
-                <p className="text-xs">No receipt or picture was attached to this procurement entry.</p>
+        {editingEntry && (
+          <form onSubmit={handleSubmitEditEntry} className="space-y-4">
+            {editingEntry.status === 'APPROVED' && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+                <strong>Approved Entry Reconciliation:</strong> Modifying quantity or buying price will automatically update available godown stock and FIFO valuation.
               </div>
             )}
-          </div>
 
-          <div className="flex items-center justify-between pt-2">
-            {viewingImageEntry?.image_url ? (
-              <a
-                href={viewingImageEntry.image_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center text-xs font-semibold text-blue-600 hover:text-blue-800"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Procurement Date *"
+                type="date"
+                value={editFormData.entry_date}
+                onChange={(e) => setEditFormData({ ...editFormData, entry_date: e.target.value })}
+                required
+              />
+
+              <Select
+                label="Target Godown *"
+                value={editFormData.godown_id}
+                onChange={(e) => setEditFormData({ ...editFormData, godown_id: e.target.value })}
+                options={godownOptions.map((g) => ({
+                  value: String(g.id),
+                  label: `${g.name} (${g.type} Godown)`,
+                }))}
+                required
+              />
+            </div>
+
+            <SearchableProductSelect
+              label="Product / SKU"
+              products={productOptions}
+              value={editFormData.product_id}
+              onChange={(selectedId) => setEditFormData({ ...editFormData, product_id: selectedId ? String(selectedId) : '' })}
+              required
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Quantity *"
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={editFormData.quantity}
+                onChange={(e) => setEditFormData({ ...editFormData, quantity: e.target.value })}
+                required
+              />
+
+              <Input
+                label="Unit Purchase Price (₹)"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="e.g. 150.00"
+                value={editFormData.unit_price}
+                onChange={(e) => setEditFormData({ ...editFormData, unit_price: e.target.value })}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Procurement From"
+                placeholder="e.g. Apex Industrial Supplies"
+                value={editFormData.procurement_from}
+                onChange={(e) => setEditFormData({ ...editFormData, procurement_from: e.target.value })}
+              />
+
+              <Input
+                label="Internal Shelf / Bay Location"
+                placeholder="e.g. Aisle 3, Rack B"
+                value={editFormData.internal_location}
+                onChange={(e) => setEditFormData({ ...editFormData, internal_location: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Description / Procurement Notes
+              </label>
+              <textarea
+                className="w-full text-xs p-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                rows={2}
+                value={editFormData.remarks}
+                onChange={(e) => setEditFormData({ ...editFormData, remarks: e.target.value })}
+                placeholder="Procurement notes or batch details"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-rose-700 mb-1">
+                Reason for Modification <span className="text-rose-500">*</span>
+              </label>
+              <textarea
+                className="w-full text-xs p-2.5 border border-rose-300 bg-rose-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                rows={2}
+                required
+                value={editFormData.modification_reason}
+                onChange={(e) => setEditFormData({ ...editFormData, modification_reason: e.target.value })}
+                placeholder="e.g. Incorrect quantity entered during procurement / Purchase price correction"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setIsEditModalOpen(false);
+                  setEditingEntry(null);
+                }}
+                disabled={savingEdit}
               >
-                <ExternalLink className="w-3.5 h-3.5 mr-1" />
-                Open original in new tab
-              </a>
-            ) : <span />}
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setIsViewImageModalOpen(false);
-                setViewingImageEntry(null);
-              }}
-            >
-              Close
-            </Button>
-          </div>
-        </div>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={savingEdit}
+                disabled={!editFormData.modification_reason.trim()}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+              >
+                Save Changes
+              </Button>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

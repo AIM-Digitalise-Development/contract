@@ -79,7 +79,7 @@ export default function AuditLogList() {
     if (act.includes('approve')) return 'bg-emerald-100 text-emerald-800';
     if (act.includes('reject')) return 'bg-red-100 text-red-800';
     if (act.includes('create') || act.includes('store')) return 'bg-blue-100 text-blue-800';
-    if (act.includes('update')) return 'bg-amber-100 text-amber-800';
+    if (act.includes('update') || act.includes('edit')) return 'bg-amber-100 text-amber-800';
     if (act.includes('delete')) return 'bg-rose-100 text-rose-800';
     return 'bg-gray-100 text-gray-800';
   };
@@ -156,6 +156,7 @@ export default function AuditLogList() {
             <option value="create">Created / Inward</option>
             <option value="approve">Approved</option>
             <option value="reject">Rejected</option>
+            <option value="STOCK_PROCUREMENT_EDITED">Stock Procurement Edited</option>
             <option value="update">Updated</option>
             <option value="delete">Deleted</option>
           </select>
@@ -290,21 +291,45 @@ export default function AuditLogList() {
               </div>
             </div>
 
-            {selectedLog.old_values && Object.keys(selectedLog.old_values).length > 0 && (
-              <div>
-                <h4 className="text-xs font-semibold uppercase text-gray-500 mb-1">Previous Values</h4>
-                <pre className="bg-red-50 text-red-900 p-3 rounded text-xs font-mono overflow-x-auto border border-red-200">
-                  {JSON.stringify(selectedLog.old_values, null, 2)}
-                </pre>
+            {(selectedLog.reason || selectedLog.metadata?.reason) && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-950">
+                <span className="font-bold uppercase tracking-wider text-[10px] text-amber-700 block mb-0.5">Reason for Modification</span>
+                {selectedLog.reason || selectedLog.metadata?.reason}
               </div>
             )}
 
-            {selectedLog.new_values && Object.keys(selectedLog.new_values).length > 0 && (
+            {(selectedLog.old_values || selectedLog.new_values) && (
               <div>
-                <h4 className="text-xs font-semibold uppercase text-gray-500 mb-1">New Values</h4>
-                <pre className="bg-emerald-50 text-emerald-900 p-3 rounded text-xs font-mono overflow-x-auto border border-emerald-200">
-                  {JSON.stringify(selectedLog.new_values, null, 2)}
-                </pre>
+                <h4 className="text-xs font-semibold uppercase text-gray-500 mb-2">Changed Fields Comparison</h4>
+                <div className="border border-gray-200 rounded-lg overflow-hidden">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 uppercase text-[10px]">
+                      <tr>
+                        <th className="px-3 py-2">Field</th>
+                        <th className="px-3 py-2 text-red-700">Previous Value</th>
+                        <th className="px-3 py-2 text-emerald-700">Updated Value</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {Array.from(new Set([
+                        ...Object.keys(selectedLog.old_values || {}),
+                        ...Object.keys(selectedLog.new_values || {}),
+                      ])).map((field) => (
+                        <tr key={field}>
+                          <td className="px-3 py-2 font-semibold text-gray-800 capitalize">
+                            {field.replace(/_/g, ' ')}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-red-800 bg-red-50/50">
+                            {String(selectedLog.old_values?.[field] ?? '—')}
+                          </td>
+                          <td className="px-3 py-2 font-mono font-bold text-emerald-800 bg-emerald-50/50">
+                            {String(selectedLog.new_values?.[field] ?? '—')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
