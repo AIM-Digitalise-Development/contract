@@ -490,27 +490,6 @@ export default function StockOverview() {
     }
   };
 
-  const handleImageChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-    if (!allowedTypes.includes(file.type.toLowerCase())) {
-      toast.error('Invalid image format. Supported formats: JPG, JPEG, PNG, WEBP.');
-      e.target.value = '';
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image size exceeds 5MB limit. Please upload a smaller image.');
-      e.target.value = '';
-      return;
-    }
-
-    setSelectedImageFile(file);
-    setImagePreviewUrl(URL.createObjectURL(file));
-  };
-
     const filteredEntryProducts = useMemo(() => {
     if (!entryProductSearch.trim()) return productOptions;
     const term = entryProductSearch.toLowerCase().trim();
@@ -534,8 +513,6 @@ export default function StockOverview() {
       procurement_from: '',
       remarks: '',
     });
-    setSelectedImageFile(null);
-    setImagePreviewUrl(null);
     setEntryProductSearch('');
     setIsEntryModalOpen(true);
   };
@@ -568,16 +545,11 @@ export default function StockOverview() {
       if (entryFormData.remarks) {
         formData.append('remarks', entryFormData.remarks.trim());
       }
-      if (selectedImageFile) {
-        formData.append('image', selectedImageFile);
-      }
 
       await stockService.createStockEntry(formData);
 
       toast.success('Stock entry submitted and awaiting supervisor approval.');
       setIsEntryModalOpen(false);
-      setSelectedImageFile(null);
-      setImagePreviewUrl(null);
       setActiveTab('entries');
       fetchData(1, perPage);
     } catch (err) {
